@@ -1,3 +1,5 @@
+> Superseded by supabase/ on 9 Dec 2026; Apps Script kept for reference.
+
 # Backend (Google Apps Script)
 
 `Code.gs` is the API behind the WASTEK Vision pilot. It runs as a Google Apps Script web app and is the only server component.

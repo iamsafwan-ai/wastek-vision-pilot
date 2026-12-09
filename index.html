@@ -243,7 +243,7 @@
 <div class="upd" id="upd"></div>
 
 <script>
-  const API_URL = 'https://script.google.com/macros/s/AKfycbw3tYySoN1-G_8-ANh92aoTrselNSLjRdyPRbKdN21oWbzTrfxiVBkVwbxquPatO3gxYQ/exec';
+  const API_URL = 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/api';
   const h = location.hash || '';
   /* capture link: #bin=ID&s=site&b=building&f=floor&l=location&st=stream code (older links carry only #bin=ID) */
   const HP = new URLSearchParams(h.startsWith('#bin=') ? h.slice(1) : '');
@@ -278,7 +278,7 @@ const call = (fn, ...a) => ({
   deleteBin: () => api('deleteBin', { pin: a[0], id: a[1] }),
   setPin: () => api('setPin', { pin: a[0], newPin: a[1] }),
   getImage: () => api('image', { pin: PIN, id: a[0] }),
-  analysePending: () => api('analyse', { pin: a[0], model: a[1] }),
+  analysePending: () => api('analyse', { pin: a[0], model: a[1], retryErrors: a[2] === true }),
   setKey: () => api('setKey', { pin: a[0], key: a[1], model: a[2] }),
   review: () => api('review', { pin: a[0], id: a[1], status: a[2], reason: a[3], note: a[4], materials: a[5] }),
   addSite: () => api('addSite', { pin: a[0], site: a[1] }),
@@ -644,11 +644,11 @@ function agg(subs){
 /* trend: this period vs previous equal period; flat when the previous period has no scored data */
 function trendArrow(now, prev){ if (prev === undefined || prev === null) return '<span class="flat" title="No data in previous period">→</span>'; const d = now - prev; return Math.abs(d) < 0.5 ? '<span class="flat" title="No change">→</span>' : d > 0 ? '<span class="up" title="Up vs previous period">↑</span>' : '<span class="down" title="Down vs previous period">↓</span>'; }
 function aiBar(){
-  const pending = D.submissions.filter(s => s.aiStatus === 'Pending').length;
+  const pending = D.submissions.filter(s => s.aiStatus === 'Pending').length; const errs = D.submissions.filter(s => s.aiStatus === 'Error').length;
   const u = D.usage || { scored: 0, tokensIn: 0, tokensOut: 0 };
   /* key and model are set on the Configuration page */
   const acts = D.hasKey
-    ? `<div class="acts"><button class="btn sm" id="anl" onclick="analyse()" ${pending ? '' : 'disabled'}>Analyse pending (${pending})</button></div>`
+    ? `<div class="acts"><button class="btn sm" id="anl" onclick="analyse()" ${pending ? '' : 'disabled'}>Analyse pending (${pending})</button>${errs ? `<button class="btn sec sm" id="anlErr" onclick="analyse(true)">Retry errors (${errs})</button>` : ''}</div>`
     : `<div class="alert">AI scoring is off. Set the API key in <a href="#config">Configuration</a>.</div>`;
   return `<div class="card noprint"><div class="aibar">${acts}
     <div class="usage">Claude usage: <b>${Number(u.scored || 0).toLocaleString()}</b> scored · <b>${(Number(u.tokensIn || 0) + Number(u.tokensOut || 0)).toLocaleString()}</b> tokens total (${Number(u.tokensIn || 0).toLocaleString()} in, ${Number(u.tokensOut || 0).toLocaleString()} out) · <b>${Number(D.corrections || 0).toLocaleString()}</b> reviewer corrections</div></div><div id="aiMsg">${AIMSG}</div></div>`;
@@ -741,15 +741,20 @@ function renderQueue(){
     <div class="phead"><h1>Inspection Queue</h1><div class="sub">Every submission with its photos and AI result. Open one to confirm or correct it.</div></div>
     ${aiBar()}
     <div class="card"><div class="wrap"><table><thead><tr><th>Photos</th><th>Time</th><th>Bin</th><th>Stream</th><th>Fill</th><th>Out-of-place</th><th>Band</th><th>Top materials</th><th>Status</th><th>Review</th><th></th></tr></thead><tbody>
-      ${rows.map(s => { const b = s.aiStatus === 'Done' ? band(s.contamination, s.stream) : 'PENDING'; return `<tr class="click" onclick="detail('${esc(s.id)}')"><td style="white-space:nowrap"><img class="thumb" data-id="${esc(s.photo1)}" alt=""><img class="thumb" data-id="${esc(s.photo2)}" alt=""></td>
+      ${rows.map(s => { const b = s.aiStatus === 'Done' ? band(s.contamination, s.stream) : 'PENDING'; return `<tr class="click" onclick="detail('${esc(s.id)}')"><td style="white-space:nowrap"><img class="thumb" loading="lazy" data-id="${esc(s.photo1)}" data-url="${esc(s.photo1Url || '')}" alt=""><img class="thumb" loading="lazy" data-id="${esc(s.photo2)}" data-url="${esc(s.photo2Url || '')}" alt=""></td>
         <td style="white-space:nowrap">${esc(fmtTime(s.time))}</td><td><b>${esc(s.binId)}</b><div class="faint">${esc(joinDot([subSite(s), subBuilding(s), s.floor]))}</div></td><td>${esc(sname(s.stream))}</td><td>${esc(s.fill)}</td>
         <td>${s.aiStatus === 'Done' ? pct(s.contamination) : ''}</td><td>${bandPill(b)}</td>
         <td class="subtle">${esc((s.materials || []).slice(0, 3).map(x => x.material + ' ' + x.share_pct + '%').join(', '))}</td><td>${esc(s.aiStatus)}</td><td>${s.reviewStatus ? bandPill(s.reviewStatus === 'Confirmed' ? 'GREEN' : 'AMBER', s.reviewStatus) : ''}</td><td><a href="#" style="color:#C8382E;font-size:13px" onclick="event.stopPropagation();event.preventDefault();askDeleteSub('${esc(s.id)}')">Delete</a></td></tr>`; }).join('') || '<tr><td colspan="11" class="empty">No inspections yet</td></tr>'}
     </tbody></table></div></div>`;
-  [...document.querySelectorAll('#main .thumb')].slice(0, 40).forEach(loadThumb);
+  /* signed URLs come with the dashboard; the image action is only a fallback (first 40 rows) when a URL is missing or expired */
+  [...document.querySelectorAll('#main .thumb')].forEach((img, i) => setPhoto(img, img.dataset.id, img.dataset.url, i < 40));
 }
-async function loadThumb(img){ const id = img.dataset.id; if (!id) return; try { img.src = await image(id); } catch (e) {} }
-function image(id){ if (!IMG[id]) IMG[id] = call('getImage', id); return IMG[id]; }
+function setPhoto(img, id, url, allowCall = true){
+  if (!img || !id) return;
+  const fb = () => { if (allowCall) image(id).then(u => { if (u) img.src = u; }).catch(() => {}); };
+  if (url) { img.onerror = () => { img.onerror = null; fb(); }; img.src = url; } else fb();
+}
+function image(id){ if (!IMG[id]) IMG[id] = call('getImage', id).then(r => (r && r.url) || r); return IMG[id]; }
 async function detail(id){
   const s = D.submissions.find(x => x.id === id); if (!s) return;
   const b = s.aiStatus === 'Done' ? band(s.contamination, s.stream) : 'PENDING';
@@ -775,7 +780,7 @@ async function detail(id){
         </div>
       </div>` : `<p class="subtle">AI status: ${esc(s.aiStatus)}${s.aiNotes ? ' · ' + esc(s.aiNotes) : ''}</p>`}
     <div id="delBox" style="margin-top:16px;padding-top:12px;border-top:1px solid #E6E6E6"><button class="btn sec sm" style="color:#C8382E" onclick="askDeleteSub('${esc(s.id)}')">Delete this inspection</button></div>`);
-  try { $('#d1').src = await image(s.photo1); $('#d2').src = await image(s.photo2); } catch (e) {}
+  setPhoto($('#d1'), s.photo1, s.photo1Url); setPhoto($('#d2'), s.photo2, s.photo2Url);
 }
 function delPanel(id){
   return `<div id="delPanel" style="border:1px solid #C8382E;border-radius:8px;padding:12px">
@@ -818,10 +823,11 @@ async function review(id, status){
   try { await call('review', PIN, id, status, reason, note, mats); closeModal(); renderAdmin(true); }
   catch (e) { alert(e.message); }
 }
-async function analyse(){
+async function analyse(retry){
   const b = $('#anl'); b.disabled = true; b.textContent = 'Scoring... (up to 5 per run)';
+  const be = $('#anlErr'); if (be) be.disabled = true;
   try {
-    const r = await call('analysePending', PIN, ''); /* model is set on the Configuration page */
+    const r = await call('analysePending', PIN, '', retry === true); /* model is set on the Configuration page */
     AIMSG = `<p class="okmsg">Scored ${esc(r.done)}. Remaining ${esc(r.remaining)}.${r.errors && r.errors.length ? ' Errors: ' + esc(r.errors.join(' | ')) : ''}</p>`;
     $('#aiMsg').innerHTML = AIMSG;
     renderAdmin(true);
@@ -831,8 +837,9 @@ async function analyse(){
 /* ================= PAGE: Configuration ================= */
 const MODELS = [['claude-sonnet-5-5', 'Claude Sonnet (faster, lower cost)'], ['claude-opus-5-5', 'Claude Opus (most capable)']];
 function endpointLabel(){
-  const m = /\/macros\/s\/([^/]+)\/exec/.exec(API_URL); let host = ''; try { host = new URL(API_URL).host; } catch (e) {}
-  return (host || 'script.google.com') + (m ? ' · deployment ending ' + m[1].slice(-8) : '');
+  let host = ''; try { host = new URL(API_URL).host; } catch (e) {}
+  if (!host || /YOUR_PROJECT_REF/.test(host)) return 'Not set (API_URL in index.html)';
+  return host + (/\.supabase\.co$/.test(host) ? ' · Supabase Edge Function' : '');
 }
 function cfgStatus(){
   const rows = [
@@ -860,7 +867,7 @@ function renderConfig(){
     <div class="cfg">
       <div class="card"><h2>Status</h2><div id="cfgStatus">${cfgStatus()}</div></div>
       <div class="card"><h2>Connect Claude</h2>
-        <p class="subtle" style="margin-top:0">Paste an Anthropic API key (console.anthropic.com). It is stored server-side in the Apps Script project, never in this page. Leave the key empty to change only the model.</p>
+        <p class="subtle" style="margin-top:0">Paste an Anthropic API key (console.anthropic.com). It is stored server-side in the Supabase config table, never in this page. Leave the key empty to change only the model.</p>
         <label>API key</label><input type="password" id="k_key" placeholder="${D.hasKey ? 'Key is set. Paste a new key to replace it.' : 'sk-ant-...'}" autocomplete="off">
         <label>Model</label><select id="k_model">${MODELS.map(([v, t]) => `<option value="${v}" ${D.model === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <div style="height:12px"></div><div id="k_msg"></div><button class="btn" onclick="saveKey()">Save</button>
@@ -1254,12 +1261,12 @@ function renderHow(){
     ['Setup', ['Configuration: add the company, its sites and buildings, then register each bin against a site and building. Print the QR card.']],
     ['Scan', ['The cleaner scans the QR card on the bin. The photo page opens on the phone.', 'No login and no app install.']],
     ['Two photos', ['A top view inside the bin before removal, and a side view of the removed bag.', 'Photos are compressed on the phone to 1024 px before upload.']],
-    ['Storage', ['Photos are saved to the Farnek Sustainability Google Drive folder "WASTEK Vision Pilot/photos". One row per submission is written to the Google Sheet "WASTEK Vision Pilot" (tabs Sites, Bins, Submissions, Corrections).', 'Nothing is stored on this website.']],
+    ['Storage', ['Photos are saved to a private Supabase Storage bucket (photos). One row per submission is written to the Supabase Postgres database (tables sites, bins, submissions, corrections).', 'Nothing is stored on this website.']],
     ['AI assessment', ['When the reviewer presses Analyse pending, each photo pair is sent to Claude (Sonnet by default, Opus optional) with the 52-item material library. Claude returns only the composition (material and share %) and the fill level.', 'The out-of-place rate and the Green, Yellow, Amber or Red band are computed by the WASTEK rules, not by the AI. Rating scales: general waste 10/25/50%, recyclables and food 5/10/20%.']],
     ['Review', ['The reviewer confirms or corrects each result.', 'Corrections are stored, and the last 5 are shown to Claude as examples in the next analyses, so accuracy improves with use.']],
     ['Cost control', ['Every analysis logs input and output tokens, and the dashboard shows the total tokens used.', 'Only one call per submission. Nothing is re-analysed unless the reviewer asks.']]
   ];
-  const where = [['Website', 'GitHub Pages, static, no data'], ['API', 'Google Apps Script in the Farnek Sustainability account'], ['Photos', 'Google Drive'], ['Data', 'Google Sheet'], ['AI', 'Anthropic API, key stored only in Script Properties']];
+  const where = [['Website', 'GitHub Pages, static, no data'], ['API', 'Supabase Edge Function (api)'], ['Photos', 'Supabase Storage (private bucket)'], ['Data', 'Supabase Postgres'], ['AI', 'Anthropic API, key stored only in the config table']];
   $('#main').innerHTML = `
     <div class="phead"><h1>How it works</h1><div class="sub">From a photo at the bin to a rated result on the dashboard</div></div>
     <div class="steps">${steps.map(([t, ps], i) => `<div class="step"><div class="n">${i + 1}</div><div><h3>${esc(t)}</h3>${ps.map(p => `<p>${esc(p)}</p>`).join('')}</div></div>`).join('')}</div>
