@@ -1,5 +1,5 @@
 /**
- * WASTEK Vision Pilot - du Telecom
+ * WASTEK Vision (multi-site, sites and buildings come from the Bins tab)
  * Google Apps Script web app (standalone), writing to the Google Sheet in SHEET_ID.
  *
  * This script is the JSON API and storage layer (Sheet + Drive + AI scoring).
@@ -16,9 +16,9 @@ const CFG = {
   SUBS: 'Submissions',
   FOLDER: 'WASTEK Vision Pilot - Photos',
   STREAMS: ['General waste', 'Mixed recyclables', 'Paper & card', 'Organic/food', 'Glass', 'Hazardous'],
-  BIN_HEAD: ['Bin ID', 'Floor', 'Location', 'Stream', 'Active', 'Added'],
+  BIN_HEAD: ['Bin ID', 'Site', 'Building', 'Floor', 'Location', 'Stream', 'Active', 'Added'],
   SUB_HEAD: [
-    'Submission ID', 'Timestamp', 'Bin ID', 'Floor', 'Location', 'Stream', 'Cleaner', 'Fill level', 'Note',
+    'Submission ID', 'Timestamp', 'Bin ID', 'Site', 'Building', 'Floor', 'Location', 'Stream', 'Cleaner', 'Fill level', 'Note',
     'Photo 1 top view (file ID)', 'Photo 2 side view (file ID)',
     'AI status', 'Contamination %', 'Rating', 'Fill level % (AI)', 'Confidence', 'Materials (JSON)', 'AI notes', 'Analysed at',
     'Input tokens', 'Output tokens', 'Model', 'Review status', 'Review reason', 'Review note', 'Reviewed at'
@@ -109,8 +109,8 @@ function doGet(e) {
   const p = (e && e.parameter) || {};
   if (p.action) return api_(p.action, p);
   const q = p.bin ? ('#bin=' + encodeURIComponent(String(p.bin))) : (p.view === 'qr' ? '#bins' : '');
-  const html = '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=' + FRONTEND_URL + q + '"></head><body><a href="' + FRONTEND_URL + q + '">Open WASTEK Vision Pilot</a></body></html>';
-  return HtmlService.createHtmlOutput(html).setTitle('WASTEK Vision Pilot');
+  const html = '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=' + FRONTEND_URL + q + '"></head><body><a href="' + FRONTEND_URL + q + '">Open WASTEK Vision</a></body></html>';
+  return HtmlService.createHtmlOutput(html).setTitle('WASTEK Vision');
 }
 
 function doPost(e) {
@@ -130,6 +130,9 @@ function api_(action, p) {
       case 'dashboard': data = getDashboard(p.pin); break;
       case 'addBin': data = addBin(p.pin, p.bin || p); break;
       case 'setBinActive': data = setBinActive(p.pin, p.id, p.active === true || p.active === 'true'); break;
+      case 'editBin': data = editBin(p.pin, p.id, p.bin || p); break;
+      case 'deleteBin': data = deleteBin(p.pin, p.id); break;
+      case 'setPin': data = setPin(p.pin, p.newPin); break;
       case 'image': checkPin_(p.pin); data = getImage(p.id); break;
       case 'analyse': data = analysePending(p.pin, p.model); break;
       case 'setKey': data = setKey(p.pin, p.key, p.model); break;
@@ -156,6 +159,15 @@ function setKey(pin, key, model) {
   return { hasKey: !!props.getProperty('ANTHROPIC_API_KEY'), model: props.getProperty('MODEL') || '' };
 }
 
+/** Change the dashboard PIN (current PIN required). New PIN: 4 to 8 digits. */
+function setPin(pin, newPin) {
+  checkPin_(pin);
+  const np = String(newPin || '').trim();
+  if (!/^\d{4,8}$/.test(np)) throw new Error('New PIN must be 4 to 8 digits.');
+  PropertiesService.getScriptProperties().setProperty('PIN', np);
+  return { changed: true };
+}
+
 /* ------------------------------------------------------------------ */
 /* Bins                                                                */
 /* ------------------------------------------------------------------ */
@@ -166,8 +178,8 @@ function getBins() {
   if (last < 2) return [];
   const rows = sh.getRange(2, 1, last - 1, CFG.BIN_HEAD.length).getValues();
   return rows.filter(r => r[0] !== '').map(r => ({
-    id: String(r[0]), floor: String(r[1]), location: String(r[2]), stream: String(r[3]),
-    active: String(r[4]).toLowerCase() !== 'no', added: toIso_(r[5])
+    id: String(r[0]), site: String(r[1]), building: String(r[2]), floor: String(r[3]), location: String(r[4]), stream: String(r[5]),
+    active: String(r[6]).toLowerCase() !== 'no', added: toIso_(r[7])
   }));
 }
 
@@ -186,7 +198,7 @@ function addBin(pin, bin) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    sheet_(CFG.BINS).appendRow([id, String(bin.floor || '').trim(), String(bin.location || '').trim(), bin.stream, 'Yes', new Date()]);
+    sheet_(CFG.BINS).appendRow([id, cleanText_(bin.site), cleanText_(bin.building), cleanText_(bin.floor), cleanText_(bin.location), bin.stream, 'Yes', new Date()]);
   } finally {
     lock.releaseLock();
   }
@@ -201,12 +213,58 @@ function setBinActive(pin, id, active) {
   const ids = sh.getRange(2, 1, last - 1, 1).getValues();
   for (let i = 0; i < ids.length; i++) {
     if (String(ids[i][0]).toLowerCase() === String(id).toLowerCase()) {
-      sh.getRange(i + 2, 5).setValue(active ? 'Yes' : 'No');
+      sh.getRange(i + 2, 7).setValue(active ? 'Yes' : 'No');
       break;
     }
   }
   return getBins();
 }
+
+/** Row number (1-based) of a bin in the Bins tab, or 0. */
+function binRow_(sh, id) {
+  const last = sh.getLastRow();
+  if (last < 2) return 0;
+  const ids = sh.getRange(2, 1, last - 1, 1).getValues();
+  const key = String(id || '').toLowerCase();
+  for (let i = 0; i < ids.length; i++) if (String(ids[i][0]).toLowerCase() === key) return i + 2;
+  return 0;
+}
+
+/** Update site, building, floor, location and stream of a bin. The Bin ID cannot be changed. */
+function editBin(pin, id, bin) {
+  checkPin_(pin);
+  bin = bin || {};
+  if (CFG.STREAMS.indexOf(bin.stream) < 0) throw new Error('Unknown stream.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = sheet_(CFG.BINS);
+    const row = binRow_(sh, id);
+    if (!row) throw new Error('Bin ' + id + ' not found.');
+    sh.getRange(row, 2, 1, 5).setValues([[cleanText_(bin.site), cleanText_(bin.building), cleanText_(bin.floor), cleanText_(bin.location), bin.stream]]);
+  } finally {
+    lock.releaseLock();
+  }
+  return getBins();
+}
+
+/** Delete a bin row. Submissions keep the bin ID text. */
+function deleteBin(pin, id) {
+  checkPin_(pin);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = sheet_(CFG.BINS);
+    const row = binRow_(sh, id);
+    if (!row) throw new Error('Bin ' + id + ' not found.');
+    sh.deleteRow(row);
+  } finally {
+    lock.releaseLock();
+  }
+  return getBins();
+}
+
+function cleanText_(v) { return String(v == null ? '' : v).trim().slice(0, 80); }
 
 /* ------------------------------------------------------------------ */
 /* Capture                                                             */
@@ -229,13 +287,14 @@ function submitCapture(payload) {
   const f2 = saveDataUrl_(folder, payload.photo2, stamp + '_' + bin.id + '_2_side.jpg');
 
   const row = [
-    id, now, bin.id, bin.floor, bin.location, bin.stream,
+    id, now, bin.id, bin.site, bin.building, bin.floor, bin.location, bin.stream,
     String(payload.cleaner || '').trim().slice(0, 60),
     String(payload.fill || '').slice(0, 20),
     String(payload.note || '').trim().slice(0, 300),
     f1.getId(), f2.getId(),
-    'Pending', '', '', '', '', '', '', '', '', '', '', '', '', '', ''
+    'Pending', '', '', '', '', '', '', '', '', '', '', '', '', ''
   ];
+  if (row.length !== CFG.SUB_HEAD.length) throw new Error('Internal error: submission row has ' + row.length + ' columns.');
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
@@ -297,22 +356,23 @@ function getSubmissions_() {
     const r = rows[i];
     if (r[0] === '') continue;
     let materials = [];
-    try { materials = r[16] ? JSON.parse(r[16]) : []; } catch (err) { materials = []; }
+    try { materials = r[18] ? JSON.parse(r[18]) : []; } catch (err) { materials = []; }
     out.push({
       row: i + 2,
-      id: String(r[0]), time: toIso_(r[1]), binId: String(r[2]), floor: String(r[3]), location: String(r[4]),
-      stream: String(r[5]), cleaner: String(r[6]), fill: String(r[7]), note: String(r[8]),
-      photo1: String(r[9]), photo2: String(r[10]),
-      aiStatus: String(r[11] || 'Pending'),
-      contamination: r[12] === '' ? null : Number(r[12]),
-      rating: String(r[13]),
-      fillAi: r[14] === '' ? null : Number(r[14]),
-      confidence: String(r[15]),
+      id: String(r[0]), time: toIso_(r[1]), binId: String(r[2]), site: String(r[3]), building: String(r[4]),
+      floor: String(r[5]), location: String(r[6]),
+      stream: String(r[7]), cleaner: String(r[8]), fill: String(r[9]), note: String(r[10]),
+      photo1: String(r[11]), photo2: String(r[12]),
+      aiStatus: String(r[13] || 'Pending'),
+      contamination: r[14] === '' ? null : Number(r[14]),
+      rating: String(r[15]),
+      fillAi: r[16] === '' ? null : Number(r[16]),
+      confidence: String(r[17]),
       materials: materials,
-      aiNotes: String(r[17]),
-      analysedAt: toIso_(r[18]),
-      tokensIn: Number(r[19]) || 0, tokensOut: Number(r[20]) || 0, model: String(r[21] || ''),
-      reviewStatus: String(r[22] || ''), reviewReason: String(r[23] || ''), reviewNote: String(r[24] || ''), reviewedAt: toIso_(r[25])
+      aiNotes: String(r[19]),
+      analysedAt: toIso_(r[20]),
+      tokensIn: Number(r[21]) || 0, tokensOut: Number(r[22]) || 0, model: String(r[23] || ''),
+      reviewStatus: String(r[24] || ''), reviewReason: String(r[25] || ''), reviewNote: String(r[26] || ''), reviewedAt: toIso_(r[27])
     });
   }
   return out;
@@ -442,11 +502,11 @@ function reviewSubmission(pin, id, status, reason, note, materials) {
   const now = new Date();
   if (status === 'corrected' && materials && materials.length) {
     const scored = scoreComposition_(materials, s.stream);
-    sh.getRange(s.row, 13, 1, 2).setValues([[scored.rate, rating_(scored.rate, s.stream)]]);
-    sh.getRange(s.row, 17).setValue(JSON.stringify(scored.materials));
+    sh.getRange(s.row, 15, 1, 2).setValues([[scored.rate, rating_(scored.rate, s.stream)]]);   // O, P: Contamination %, Rating
+    sh.getRange(s.row, 19).setValue(JSON.stringify(scored.materials));                        // S: Materials (JSON)
     sheet_(CFG.CORR).appendRow([now, s.id, s.binId, s.stream, String(reason || ''), compText_(s.materials), compText_(scored.materials), String(note || '').slice(0, 300)]);
   }
-  sh.getRange(s.row, 23, 1, 4).setValues([[status === 'corrected' ? 'Corrected' : 'Confirmed', String(reason || ''), String(note || '').slice(0, 300), now]]);
+  sh.getRange(s.row, 25, 1, 4).setValues([[status === 'corrected' ? 'Corrected' : 'Confirmed', String(reason || ''), String(note || '').slice(0, 300), now]]);
   return { ok: true };
 }
 function compText_(mats) { return (mats || []).map(m => m.material + ' ' + m.share_pct + '%').join(', '); }
@@ -469,8 +529,8 @@ function rating_(cont, stream) {
 
 function writeAi_(row, a) {
   const sh = sheet_(CFG.SUBS);
-  // Columns L..S  (12..19): AI status, Contamination %, Rating, Fill level % (AI), Confidence, Materials, AI notes, Analysed at
-  sh.getRange(row, 12, 1, 11).setValues([[
+  // Columns N..X (14..24): AI status, Contamination %, Rating, Fill level % (AI), Confidence, Materials, AI notes, Analysed at, Input tokens, Output tokens, Model
+  sh.getRange(row, 14, 1, 11).setValues([[
     a.status || '', a.contamination === undefined ? '' : a.contamination, a.rating || '',
     a.fillAi === undefined ? '' : a.fillAi, a.confidence || '', a.materials || '', a.notes || '', a.analysedAt || '',
     a.tokensIn === undefined ? '' : a.tokensIn, a.tokensOut === undefined ? '' : a.tokensOut, a.model || ''
@@ -504,10 +564,21 @@ function sheet_(name) {
   let sh = ss.getSheetByName(name);
   if (!sh && name === CFG.CORR) sh = ensureSheet_(ss, CFG.CORR, CFG.CORR_HEAD);
   if (!sh) throw new Error('Sheet "' + name + '" not found. Run setup() first.');
-  if (name === CFG.SUBS && sh.getLastColumn() < CFG.SUB_HEAD.length) {
-    sh.getRange(1, 1, 1, CFG.SUB_HEAD.length).setValues([CFG.SUB_HEAD]).setFontWeight('bold').setBackground('#e8f0ec');
-  }
+  if (name === CFG.SUBS) fixHeader_(sh, CFG.SUB_HEAD);
+  if (name === CFG.BINS) fixHeader_(sh, CFG.BIN_HEAD);
   return sh;
+}
+
+/** Rewrites row 1 when the header has fewer columns or different text. Existing data rows are not moved. */
+function fixHeader_(sh, head) {
+  const lastCol = sh.getLastColumn();
+  const width = Math.max(lastCol, head.length);
+  const cur = lastCol ? sh.getRange(1, 1, 1, width).getValues()[0].map(v => String(v)) : [];
+  const same = lastCol >= head.length && head.every((h, i) => cur[i] === h);
+  if (same) return;
+  sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#e8f0ec');
+  if (lastCol > head.length) sh.getRange(1, head.length + 1, 1, lastCol - head.length).clearContent();
+  sh.setFrozenRows(1);
 }
 
 function ensureSheet_(ss, name, head) {
@@ -534,4 +605,14 @@ function toIso_(v) {
 function round1_(n) {
   n = Number(n);
   return isFinite(n) ? Math.round(n * 10) / 10 : 0;
+}
+
+/** Run from the editor only. Clears all pilot rows (Bins, Submissions, Corrections) but keeps headers and photos. */
+function resetPilotData() {
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  [CFG.BINS, CFG.SUBS, CFG.CORR].forEach(function (name) {
+    const sh = ss.getSheetByName(name);
+    if (sh && sh.getLastRow() > 1) sh.deleteRows(2, sh.getLastRow() - 1);
+  });
+  Logger.log('Pilot rows cleared.');
 }
