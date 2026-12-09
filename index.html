@@ -214,6 +214,24 @@
   .tag { display:inline-block; font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:4px; background:#FEF8E4; color:var(--ink); box-shadow:inset 0 0 0 1px var(--yellow); }
   .stream.sm { font-size:11px; padding:2px 8px; }
 
+  /* materials and diversion */
+  .cards4 { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:16px; margin-bottom:16px; }
+  .kpi { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px 18px; }
+  .kpi .l { font-size:13px; color:var(--subtle); }
+  .kpi .v { font-family:Montserrat, Arial, sans-serif; font-size:30px; font-weight:700; line-height:1.2; color:var(--ink); margin:4px 0 2px; }
+  .kpi .v.na { color:var(--faint); font-size:20px; padding-top:6px; }
+  .howto { font-size:13px; } .howto ul { margin:6px 0 0; padding-left:18px; } .howto li { margin:3px 0; }
+  .divgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:16px; margin-bottom:16px; }
+  .divrow { display:grid; grid-template-columns:118px 1fr; gap:10px; align-items:center; font-size:12.5px; color:var(--subtle); }
+  .divrow .bar { margin:4px 0; }
+  .mtools { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .mtools input { width:240px; }
+  th.sort { cursor:pointer; user-select:none; } th.sort:hover { color:var(--ink); }
+  .mstrip { display:flex; gap:20px; align-items:center; flex-wrap:wrap; }
+  .mstrip .top5 { display:flex; gap:6px 14px; flex-wrap:wrap; flex:1; min-width:240px; font-size:13px; }
+  .mstrip .top5 span b { color:var(--ink); }
+  .mstrip .dp { font-size:13px; color:var(--subtle); } .mstrip .dp b { font-family:Montserrat, Arial, sans-serif; font-size:20px; color:var(--ink); margin-left:4px; }
+
   @media print {
     aside.side, .noprint, .upd, .modal { display:none !important; }
     body { background:#fff; } .app { display:block; } main { padding:0; }
@@ -221,7 +239,7 @@
     .qrgrid { grid-template-columns:repeat(3, 1fr); gap:10mm; }
   }
   @media (max-width:1100px) { .addgrid { grid-template-columns:1fr 1fr; } }
-  @media (max-width:980px) { .cards3 { grid-template-columns:1fr; } }
+  @media (max-width:980px) { .cards3 { grid-template-columns:1fr; } .cards4 { grid-template-columns:1fr 1fr; } }
   @media (max-width:760px) {
     .app { flex-direction:column; }
     aside.side { width:auto; height:auto; position:sticky; top:0; z-index:30; border-right:0; border-bottom:1px solid var(--line); padding:10px 12px 0; display:block; }
@@ -234,6 +252,7 @@
     .filters { grid-template-columns:1fr 1fr; }
     .g2, .addgrid { grid-template-columns:1fr; }
     .leg { grid-template-columns:1fr 1fr; }
+    .cards4 { grid-template-columns:1fr; } .divrow { grid-template-columns:1fr; gap:0; } .mtools input { width:100%; }
   }
 </style>
 </head>
@@ -247,7 +266,7 @@
   const h = location.hash || '';
   /* capture link: #bin=ID&s=site&b=building&f=floor&l=location&st=stream code (older links carry only #bin=ID) */
   const HP = new URLSearchParams(h.startsWith('#bin=') ? h.slice(1) : '');
-  const ROUTES = { '#comp': 'comp', '#queue': 'queue', '#bins': 'bins', '#library': 'library', '#config': 'config', '#how': 'how' };
+  const ROUTES = { '#comp': 'comp', '#materials': 'materials', '#queue': 'queue', '#bins': 'bins', '#library': 'library', '#config': 'config', '#how': 'how' };
   const APP = {
     view: h.startsWith('#bin=') ? 'capture' : 'admin',
     binId: HP.get('bin') || '',
@@ -333,6 +352,7 @@ function colorFor(material){ if (!colorFor.map) colorFor.map = {}; const k = Str
 const segStyle = (col, oop) => oop ? `background:repeating-linear-gradient(45deg, rgba(255,255,255,.75) 0 2px, transparent 2px 6px), ${col}` : `background:${col}`;
 const ICON = {
   comp: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  materials: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>',
   queue: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
   bins: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>',
   library: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14zM20 17v4H6.5A2.5 2.5 0 0 1 4 18.5"/></svg>',
@@ -494,7 +514,7 @@ async function submit(){
 /* ================= ADMIN SHELL ================= */
 let D = null, IMG = {}, CH = {}, PAGE = ROUTES[h] || 'comp', F = { period: '30', from: '', to: '', company: '', site: '', building: '', floor: '', stream: '', bin: '' };
 let REQ = 0, RENDERED_BINS = null, RENDERED_SITES = null, AIMSG = '';
-const PAGES = [['comp', 'Composition and Contamination'], ['queue', 'Inspection Queue'], ['bins', 'Bins and QR cards'], ['library', 'Material library'], ['config', 'Configuration'], ['how', 'How it works']];
+const PAGES = [['comp', 'Composition and Contamination'], ['materials', 'Materials and diversion'], ['queue', 'Inspection Queue'], ['bins', 'Bins and QR cards'], ['library', 'Material library'], ['config', 'Configuration'], ['how', 'How it works']];
 function shell(){
   if (!$('.app')) {
     $('#root').innerHTML = `<div class="app">
@@ -533,7 +553,7 @@ function renderPage(){
   }
   const needsD = PAGE !== 'how';
   if (needsD && !D) { $('#main').innerHTML = loadingCard(); return; }
-  ({ comp: renderComp, queue: renderQueue, library: renderLibrary, config: renderConfig, how: renderHow }[PAGE] || renderComp)();
+  ({ comp: renderComp, materials: renderMaterials, queue: renderQueue, library: renderLibrary, config: renderConfig, how: renderHow }[PAGE] || renderComp)();
 }
 /* Show cached data at once, then refresh from the API in the background. */
 async function renderAdmin(reload){
@@ -691,6 +711,7 @@ function renderComp(){
   }).join('');
   $('#main').innerHTML = `${filterBar()}
     <div class="phead"><h1>Composition and Contamination</h1><div class="sub">${F.company || F.site ? esc(joinDot([F.company, F.site, F.building])) + ' · ' : ''}Rating scales: general waste 10/25/50%, recyclables and food 5/10/20%</div></div>
+    ${matStrip(subs)}
     ${aiBar()}
     <div class="cards3">${cards}</div>
     <div class="card"><div class="rowhead"><h2 style="margin:0">Out-of-place rate by month, per stream</h2><span class="faint">${F.period === 'custom' ? 'Months in the custom range' : 'Up to 12 months'} · company, site, building, floor, stream and bin filters apply</span></div><div style="height:10px"></div><div id="chartWrap"><div class="chartbox"><canvas id="c1"></canvas></div></div></div>
@@ -740,6 +761,176 @@ function trendChart(streams){
       plugins: { legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8, font: { family: 'Open Sans' } } },
         tooltip: { callbacks: { label: c => c.dataset.label + ': ' + (c.raw === null ? 'no data' : c.raw + '%') } } },
       scales: { y: { beginAtZero: true, suggestedMax: 40, ticks: { callback: v => v + '%' }, grid: { color: '#EFEFEF' } }, x: { grid: { display: false } } } } });
+}
+
+/* ================= PAGE: Materials and diversion ================= */
+/* Material groups for the "What the bins contain" chart, matched on the material name.
+   Each keyword matches at the start of a word, case ignored. When keywords from two groups match,
+   the longest keyword wins (so "Tea bags" is Food, not Plastics); on a tie the group listed first wins.
+   A name with no match goes to Other. */
+const MAT_GROUPS = [
+  ['Plastics',       '#067A48', ['plastic', 'pet', 'film', 'bag', 'cup lid', 'straw', 'cutlery', 'clamshell', 'tub', 'gloves', 'sachet', 'packet', 'pouch', 'wrapper', 'capsule', 'dessert cups', 'cold-drink']],
+  ['Paper and card', '#09B96E', ['paper', 'cardboard', 'boxboard', 'carton', 'napkin', 'tissue', 'receipt', 'envelope', 'sticky', 'magazines', 'newspaper', 'sleeve', 'cigarette packets', 'stirrers', 'stationery']],
+  ['Metals',         '#1A1A1A', ['aluminium', 'metal', 'tin', 'can', 'foil']],
+  ['Food',           '#FF812D', ['food', 'bakery', 'fries', 'bones', 'coffee grounds', 'tea bags', 'fruit', 'residual beverage']],
+  ['Glass',          '#F2CC4D', ['glass']],
+  ['Hazardous',      '#C8382E', ['batteries', 'battery', 'electronic']]
+];
+const MAT_OTHER = ['Other', '#666666'];
+const MAT_RX = MAT_GROUPS.map(([g, , kws]) => kws.map(k => ({ g, len: k.length, rx: new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') })));
+function matGroup(name){
+  let best = null;
+  MAT_RX.forEach(list => list.forEach(k => { if (k.rx.test(name) && (!best || k.len > best.len)) best = k; }));
+  return best ? best.g : MAT_OTHER[0];
+}
+const groupColor = g => (MAT_GROUPS.find(x => x[0] === g) || MAT_OTHER)[1];
+/* belongs-in streams (catalogue codes) and their names on this page */
+const DEST = { MR: 'Mixed recyclables', PC: 'Paper and card', OF: 'Food', GL: 'Glass', HZ: 'Hazardous', GW: 'General waste (non-recyclable)', UN: 'Unclassified' };
+const DEST_ORDER = ['MR', 'PC', 'OF', 'GL', 'HZ', 'GW', 'UN'];
+const RECOVERABLE = ['MR', 'PC', 'GL', 'OF'];
+const destName = c => DEST[c] || sname(SFROM[c] || c);
+const destColor = c => STREAM_COLOR[SFROM[c]] || '#8A8A8A';
+function catCode(name){
+  const cat = D.catalogue || [];
+  if (catCode.src !== cat) { catCode.src = cat; catCode.map = {}; cat.forEach(m => { catCode.map[lc(m.material)] = m.stream; }); }
+  return catCode.map[lc(name)] || '';
+}
+/* catalogue stream; a material outside the catalogue ("Other: ...") takes the bin's stream when it belongs there, otherwise Unclassified */
+function belongsCode(m, s){ const c = catCode(m.material); if (c) return c; return m.belongs ? (SCODE[s.stream] || 'UN') : 'UN'; }
+const argmax = o => Object.keys(o).reduce((a, k) => (a === null || o[k] > o[a]) ? k : a, null);
+/* All figures from scored inspections (aiStatus Done) in the given set. Volume = material share_pct (apparent volume from photos). */
+function matStats(subs){
+  const done = subs.filter(s => s.aiStatus === 'Done'), N = done.length;
+  const mats = {}, groups = {}, belongs = {}, streams = {};
+  let total = 0, gwToRec = 0, recVol = 0, recMis = 0, gwN = 0, recN = 0;
+  const add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
+  done.forEach(s => {
+    const sc = SCODE[s.stream] || s.stream;
+    const st = streams[s.stream] = streams[s.stream] || { stream: s.stream, code: sc, n: 0, vol: 0, mis: 0, to: {}, dest: {} };
+    st.n++; if (sc === 'GW') gwN++; if (RECOVERABLE.includes(sc)) recN++;
+    const seen = new Set();
+    (s.materials || []).forEach(m => {
+      const v = Number(m.share_pct) || 0; if (v <= 0) return;
+      const name = String(m.material || '').trim() || 'Unnamed', key = lc(name);
+      const bc = belongsCode(m, s), mis = !m.belongs;
+      total += v; st.vol += v; add(st.dest, mis ? bc : sc, v);
+      if (mis) { st.mis += v; add(st.to, bc, v); }
+      if (RECOVERABLE.includes(sc)) { recVol += v; if (mis) recMis += v; }
+      if (sc === 'GW' && mis && RECOVERABLE.includes(bc)) gwToRec += v;
+      const r = mats[key] = mats[key] || { material: name, sum: 0, mis: 0, n: 0, byStream: {}, byCode: {} };
+      r.sum += v; if (mis) r.mis += v; add(r.byStream, s.stream, v); add(r.byCode, bc, v);
+      if (!seen.has(key)) { seen.add(key); r.n++; }
+      add(groups, matGroup(name), v); add(belongs, bc, v);
+    });
+  });
+  const rows = Object.values(mats).map(r => ({ material: r.material, group: matGroup(r.material), belongs: argmax(r.byCode), share: r.sum / N, n: r.n, mostly: argmax(r.byStream), misShare: r.sum ? r.mis / r.sum * 100 : 0 }));
+  const order = APP.streams.concat(Object.keys(streams).filter(k => !APP.streams.includes(k)));
+  return { N, total, rows: rows.sort((a, b) => b.share - a.share),
+    groups: MAT_GROUPS.map(g => g[0]).concat(MAT_OTHER[0]).map(g => ({ g, share: N ? (groups[g] || 0) / N : 0 })).filter(x => x.share > 0).sort((a, b) => b.share - a.share),
+    belongs: DEST_ORDER.concat(Object.keys(belongs).filter(k => !DEST_ORDER.includes(k))).map(c => ({ c, share: N ? (belongs[c] || 0) / N : 0 })).filter(x => x.share > 0),
+    streams: order.filter(k => streams[k]).map(k => streams[k]),
+    diversion: total ? gwToRec / total * 100 : null, contam: recVol ? recMis / recVol * 100 : null, gwN, recN };
+}
+let MS = null, MQ = '', MSORT = { key: 'share', dir: -1 };
+function renderMaterials(){
+  MS = matStats(filtered(false));
+  const head = `${filterBar()}<div class="phead"><h1>Materials and diversion</h1><div class="sub">${F.company || F.site ? esc(joinDot([F.company, F.site, F.building])) + ' · ' : ''}What the bins contain, where it belongs, and how much could be diverted from general waste</div></div>`;
+  const foot = '<div class="foot">Shares are estimates by apparent volume from photos. Weights come from WASTEK scales. Diversion potential assumes every misplaced item would have gone to the right bin.</div>';
+  Object.values(CH).forEach(c => c.destroy()); CH = {};
+  if (!MS.N) { $('#main').innerHTML = `${head}<div class="card empty">No scored inspections yet</div>${foot}`; return; }
+  const kpi = (l, v, sub) => `<div class="kpi"><div class="l">${l}</div><div class="v${v === null ? ' na' : ''}">${v === null ? 'No data' : v}</div><div class="faint">${sub}</div></div>`;
+  const kpis = `<div class="cards4">
+    ${kpi('Scored inspections', MS.N.toLocaleString(), 'Scored by AI in the current filters')}
+    ${kpi('Materials identified', MS.rows.length.toLocaleString(), 'Distinct materials, including "Other" items')}
+    ${kpi('Diversion potential', MS.diversion === null ? null : pct(MS.diversion), MS.gwN ? 'Recyclables and food in general waste bins, share of all inspected volume' : 'No general waste bins in the current filters')}
+    ${kpi('Contamination in recycling and food bins', MS.contam === null ? null : pct(MS.contam), MS.recN ? "Material that does not belong, share of those bins' volume" : 'No recycling or food bins in the current filters')}
+  </div>`;
+  const howto = `<div class="card howto"><h2>How to read this</h2><ul>
+    <li><b>Share of inspected volume (apparent, from photos)</b> for a material = the sum of its share across scored inspections, divided by the number of scored inspections. All materials together add up to 100%.</li>
+    <li><b>Belongs in</b> comes from the material library. Materials named "Other: ..." count in the bin's own stream when they belong there, otherwise as Unclassified.</li>
+    <li><b>Misplaced</b> means the material is out-of-place in the bin where it was found, by the same rule as the out-of-place rate.</li>
+    <li><b>Diversion potential</b> = volume of material in General waste bins that belongs in Mixed recyclables, Paper and card, Glass or Food, divided by total inspected volume across all scored inspections in the filter.</li>
+    <li><b>Contamination in recycling and food bins</b> = volume of material that does not belong in Mixed recyclables, Paper and card, Glass and Food bins, divided by the total inspected volume of those bins.</li>
+    <li>Inspected volume is the sum of the material shares of the scored inspections. Only inspections scored by AI inside the current filters count.</li></ul></div>`;
+  const charts = `<div class="card"><h2>What the bins contain</h2><div class="g2">
+    <div><h3>By material group, share of inspected volume (apparent, from photos)</h3><div id="mcw1"><div class="chartbox"><canvas id="c2"></canvas></div></div></div>
+    <div><h3>By the stream the material belongs in</h3><div id="mcw2"><div class="chartbox"><canvas id="c3"></canvas></div></div></div></div></div>`;
+  const seg = (code, v, vol, hatched) => `<span style="width:${v / vol * 100}%;${segStyle(destColor(code), hatched)}" title="${esc(destName(code))} ${pct(v / vol * 100)}${hatched ? ' (misplaced now)' : ''}"></span>`;
+  const divCards = MS.streams.map(st => {
+    const codes = Object.keys(st.dest).sort((a, b) => (a === st.code ? -1 : b === st.code ? 1 : DEST_ORDER.indexOf(a) - DEST_ORDER.indexOf(b)));
+    const sorted = codes.map(c => { const stay = c === st.code ? st.dest[c] - (st.to[c] || 0) : 0; return (stay > 0 ? seg(c, stay, st.vol, false) : '') + (st.to[c] ? seg(c, st.to[c], st.vol, true) : ''); }).join('');
+    const leg = codes.map(c => `<div><i style="background:${destColor(c)}"></i><span class="nm">${c === st.code ? 'Stays in ' : 'To '}${esc(destName(c))}</span><b>${pct(st.dest[c] / st.vol * 100)}</b></div>`).join('');
+    return `<div class="sc"><div class="hd"><h2>${esc(sname(st.stream))} bins</h2><span class="faint">${st.n} scored</span></div>
+      <div class="divrow"><span>As-is</span><div class="bar"><span style="width:100%;background:${destColor(st.code)}" title="${esc(sname(st.stream))} 100%"></span></div></div>
+      <div class="divrow"><span>If sorted correctly</span><div class="bar">${sorted}</div></div>
+      <div class="leg" style="margin-top:8px;grid-template-columns:1fr">${leg}</div></div>`;
+  }).join('');
+  const toCols = ['MR', 'PC', 'OF', 'GL', 'HZ', 'GW', 'UN'];
+  const divTable = `<div class="wrap"><table><thead><tr><th>Stream</th><th>Inspections</th><th>Volume misplaced %</th>${toCols.map(c => `<th>Of which to ${esc(destName(c).replace(' (non-recyclable)', ''))}</th>`).join('')}</tr></thead><tbody>
+    ${MS.streams.map(st => `<tr><td><b>${esc(sname(st.stream))}</b></td><td>${st.n}</td><td>${pct(st.mis / st.vol * 100)}</td>${toCols.map(c => `<td>${st.to[c] ? pct(st.to[c] / st.vol * 100) : (c === st.code ? '' : '0%')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="faint" style="margin:8px 0 0">Percentages are of each stream's inspected volume. "Of which" columns add up to the volume misplaced.</p>`;
+  const diversion = `<div class="card"><div class="rowhead"><h2 style="margin:0">Diversion potential</h2><span class="note" style="margin:0;padding:0;border:0"><span class="hatch"></span> Hatched = misplaced now</span></div><div style="height:12px"></div>
+    <div class="divgrid">${divCards}</div>${divTable}</div>`;
+  const table = `<div class="card"><div class="rowhead"><h2 style="margin:0">Materials generated</h2><div class="mtools noprint"><input type="text" id="mq" placeholder="Search materials" value="${esc(MQ)}" oninput="MQ=this.value;matTable()"><button class="btn sec sm" onclick="matCSV()">Download CSV</button></div></div><div style="height:10px"></div>
+    <div class="wrap"><table><thead id="mthead"></thead><tbody id="mtbody"></tbody></table></div></div>`;
+  $('#main').innerHTML = head + kpis + howto + charts + diversion + table + foot;
+  matTable(); matCharts();
+}
+const MAT_COLS = [['material', 'Material'], ['group', 'Group'], ['belongs', 'Belongs in'], ['share', 'Share of inspected volume %'], ['n', 'Seen in N inspections'], ['mostly', 'Mostly found in'], ['misShare', 'Misplaced share %']];
+const matCell = (r, k) => k === 'belongs' ? destName(r.belongs) : k === 'mostly' ? sname(r.mostly) : r[k];
+function matRows(){
+  const q = MQ.trim().toLowerCase(), k = MSORT.key, d = MSORT.dir;
+  return MS.rows.filter(r => !q || [r.material, r.group, destName(r.belongs), sname(r.mostly)].some(x => String(x).toLowerCase().includes(q)))
+    .sort((a, b) => { const x = matCell(a, k), y = matCell(b, k); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y))) * d || b.share - a.share; });
+}
+function matSort(k){ MSORT = MSORT.key === k ? { key: k, dir: -MSORT.dir } : { key: k, dir: ['share', 'n', 'misShare'].includes(k) ? -1 : 1 }; matTable(); }
+function matTable(){
+  if (!MS || !$('#mtbody')) return;
+  $('#mthead').innerHTML = `<tr>${MAT_COLS.map(([k, t]) => `<th class="sort" onclick="matSort('${k}')">${esc(t)}${MSORT.key === k ? (MSORT.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr>`;
+  const rows = matRows();
+  $('#mtbody').innerHTML = rows.map(r => `<tr><td style="min-width:200px"><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${groupColor(r.group)};margin-right:8px"></i>${esc(r.material)}</td><td>${esc(r.group)}</td><td>${esc(destName(r.belongs))}</td><td>${pct(r.share)}</td><td>${r.n}</td><td>${esc(sname(r.mostly))}</td><td>${pct(r.misShare)}</td></tr>`).join('')
+    || `<tr><td colspan="7" class="empty">No materials match the search</td></tr>`;
+}
+function matCSV(){
+  if (!MS) return;
+  const r1 = v => Math.round(v * 10) / 10;
+  const lines = [MAT_COLS.map(c => c[1])].concat(matRows().map(r => [r.material, r.group, destName(r.belongs), r1(r.share), r.n, sname(r.mostly), r1(r.misShare)]));
+  const csv = '﻿' + lines.map(l => l.map(csvField).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'materials_and_diversion_' + isoDay(new Date()) + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+/* value labels at the end of horizontal bars */
+const barLabels = { id: 'barLabels', afterDatasetsDraw(chart){
+  const x = chart.ctx; x.save(); x.font = '600 11px "Open Sans", Arial'; x.textBaseline = 'middle'; x.fillStyle = '#1A1A1A';
+  chart.getDatasetMeta(0).data.forEach((b, j) => { x.fillText(pct(chart.data.datasets[0].data[j]), b.x + 6, b.y); });
+  x.restore(); } };
+function matCharts(){
+  if (!MS || !MS.N || !$('#c2')) return;
+  if (typeof Chart === 'undefined') {
+    ['#mcw1', '#mcw2'].forEach(w => { $(w).innerHTML = '<div class="chartbox"><span class="spin"></span> Loading chart...</div>'; });
+    loadLib('chart').then(() => { if (PAGE === 'materials' && $('#mcw1')) { $('#mcw1').innerHTML = '<div class="chartbox"><canvas id="c2"></canvas></div>'; $('#mcw2').innerHTML = '<div class="chartbox"><canvas id="c3"></canvas></div>'; matCharts(); } })
+      .catch(() => { ['#mcw1', '#mcw2'].forEach(w => { if ($(w)) $(w).innerHTML = '<div class="empty">Chart library did not load. Check the internet connection and press Refresh.</div>'; }); });
+    return;
+  }
+  const r1 = v => Math.round(v * 10) / 10, font = { family: 'Open Sans' };
+  CH.c2 = new Chart($('#c2'), { type: 'bar', plugins: [barLabels],
+    data: { labels: MS.groups.map(x => x.g), datasets: [{ data: MS.groups.map(x => r1(x.share)), backgroundColor: MS.groups.map(x => groupColor(x.g)), borderRadius: 3, maxBarThickness: 26 }] },
+    options: { indexAxis: 'y', maintainAspectRatio: false, layout: { padding: { right: 44 } },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.raw + '% of inspected volume' } } },
+      scales: { x: { beginAtZero: true, ticks: { callback: v => v + '%' }, grid: { color: '#EFEFEF' } }, y: { grid: { display: false }, ticks: { font } } } } });
+  CH.c3 = new Chart($('#c3'), { type: 'doughnut',
+    data: { labels: MS.belongs.map(x => destName(x.c) + ' ' + pct(x.share)), datasets: [{ data: MS.belongs.map(x => r1(x.share)), backgroundColor: MS.belongs.map(x => destColor(x.c)), borderColor: '#fff', borderWidth: 2 }] },
+    options: { maintainAspectRatio: false, cutout: '58%',
+      plugins: { legend: { position: 'right', labels: { usePointStyle: true, boxWidth: 8, font } }, tooltip: { callbacks: { label: c => c.label } } } } });
+}
+/* compact strip on the Composition page */
+function matStrip(subs){
+  const m = matStats(subs); if (!m.N) return '';
+  return `<div class="card mstrip"><h2 style="margin:0">Materials snapshot</h2>
+    <div class="top5">${m.rows.slice(0, 5).map(r => `<span>${esc(r.material)} <b>${pct(r.share)}</b></span>`).join('')}</div>
+    <div class="dp">Diversion potential<b>${m.diversion === null ? 'No data' : pct(m.diversion)}</b></div>
+    <a href="#materials">See materials and diversion</a></div>`;
 }
 
 /* ================= PAGE: Inspection Queue ================= */
@@ -1304,6 +1495,7 @@ function renderHow(){
   $('#main').innerHTML = `
     <div class="phead"><h1>How it works</h1><div class="sub">From a photo at the bin to a rated result on the dashboard</div></div>
     <div class="steps">${steps.map(([t, ps], i) => `<div class="step"><div class="n">${i + 1}</div><div><h3>${esc(t)}</h3>${ps.map(p => `<p>${esc(p)}</p>`).join('')}</div></div>`).join('')}</div>
+    <div class="card" style="max-width:760px"><h2>Materials and diversion</h2><p style="margin:0 0 6px">Two numbers summarise what the bins contain. <b>Diversion potential</b> is the part of everything inspected that was thrown into general waste bins but belongs in mixed recyclables, paper and card, glass or food bins. It shows how much more could be recycled or composted with better sorting.</p><p style="margin:0">The <b>share of inspected volume</b> of a material is its average share across the scored inspections, by apparent volume in the photos. All materials together make 100%. Weights still come from the WASTEK scales.</p></div>
     <div class="card" style="max-width:760px"><h2>Where things live</h2><table><thead><tr><th>Part</th><th>Where</th></tr></thead><tbody>${where.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
