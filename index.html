@@ -202,7 +202,7 @@
   @media (max-width:760px) {
     .app { flex-direction:column; }
     aside.side { width:auto; height:auto; position:sticky; top:0; z-index:30; border-right:0; border-bottom:1px solid var(--line); padding:10px 12px 0; display:block; }
-    .logo { padding:0 4px; } .logo-wm { height:18px; } .logo-sub, .side .farnek-mark { display:none; }
+    .logo { padding:0 4px; } .logo-wm { height:18px; } .logo-sub, .side .powered { display:none; }
     .side nav { flex-direction:row; overflow-x:auto; gap:4px; padding:8px 0 8px; -webkit-overflow-scrolling:touch; }
     .side nav a { white-space:nowrap; padding:8px 12px; font-size:13px; }
     .side nav a svg { display:none; }
@@ -372,7 +372,7 @@ function shell(){
     $('#root').innerHTML = `<div class="app">
       <aside class="side">${LOGO}<div class="logo-sub">du Telecom · photo inspection pilot</div>
         <nav>${PAGES.map(([k, t]) => `<a href="#${k}" data-p="${k}">${ICON[k]}<span>${t}</span></a>`).join('')}</nav>
-      <div style="flex:1"></div><div class="faint" style="padding:0 10px 2px;font-size:11px">Powered by</div>${FARNEK}</aside>
+      <div style="flex:1"></div><div class="powered"><div class="faint" style="padding:0 10px 2px;font-size:11px">Powered by</div>${FARNEK}</div></aside>
       <main id="main"></main></div>`;
   }
   [...document.querySelectorAll('.side nav a')].forEach(a => a.classList.toggle('on', a.dataset.p === PAGE));
