@@ -121,7 +121,8 @@ const call = (fn, ...a) => ({
   setBinActive: () => api('setBinActive', { pin: a[0], id: a[1], active: a[2] }),
   getImage: () => api('image', { pin: PIN, id: a[0] }),
   analysePending: () => api('analyse', { pin: a[0], model: a[1] }),
-  setKey: () => api('setKey', { pin: a[0], key: a[1], model: a[2] })
+  setKey: () => api('setKey', { pin: a[0], key: a[1], model: a[2] }),
+  review: () => api('review', { pin: a[0], id: a[1], status: a[2], reason: a[3], note: a[4], materials: a[5] })
 }[fn]());
 const link = q => APP.url + (q ? '#' + q : '');
 const fmtTime = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleString('en-GB', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }); };
@@ -190,7 +191,7 @@ async function pick(input, n){
   const box = $('#s' + n);
   box.innerHTML = `<span class="num">${n}</span><span class="spin"></span>`;
   try {
-    const data = await compress(f, 1280, 0.8);
+    const data = await compress(f, 1024, 0.8);
     PHOTOS[n] = data; box.classList.add('ok');
     box.innerHTML = `<span class="num">${n}</span><img src="${data}"><div class="hint">Tap to retake</div><input type="file" accept="image/*" capture="environment" onchange="pick(this,${n})">`;
   } catch (e) {
@@ -309,7 +310,7 @@ function renderComp(){
   }).join('');
   $('#main').innerHTML = `${filterBar()}
     <div style="margin-bottom:12px"><h1>Composition and Contamination</h1><div class="faint">du HQ pilot · shares are estimates by apparent volume from photos · scales: general waste 10/25/50, recyclables and food 5/10/20</div></div>
-    <div class="card noprint">${aiNote}<div id="aiMsg"></div></div>
+    <div class="card noprint"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><div>${aiNote}</div><div class="faint">Claude usage so far: ${D.usage.scored} inspections scored · ${D.usage.tokensIn.toLocaleString()} input + ${D.usage.tokensOut.toLocaleString()} output tokens · ${D.corrections} reviewer corrections feeding the prompt</div></div><div id="aiMsg"></div></div>
     <div class="cards3">${cards || '<div class="card">No bins registered yet.</div>'}</div>
     <div class="card"><h2>Out-of-place rate by day, per stream</h2><canvas id="c1"></canvas></div>
     <div class="card"><h2>Composition by bin location</h2><div class="wrap"><table><thead><tr><th>Bin</th><th>Floor</th><th>Location</th><th>Stream</th><th>Inspections</th><th>Out-of-place rate</th><th>Band</th><th>Top out-of-place material</th></tr></thead><tbody>${byBin || '<tr><td colspan="8" class="faint">No active bins</td></tr>'}</tbody></table></div></div>`;
@@ -354,7 +355,18 @@ async function detail(id){
     ${s.aiStatus === 'Done' ? `
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="band ${b}" style="font-size:13px;padding:6px 12px">${b}</span><b>Out-of-place ${pct(s.contamination)}</b><span class="mute">· fill (AI) ${pct(s.fillAi)} · confidence ${esc(s.confidence)}</span></div>
       <table style="margin-top:10px"><thead><tr><th>Material</th><th>Share</th><th>Belongs in ${esc(s.stream)}</th></tr></thead><tbody>${s.materials.map(x => `<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${colorFor(x.material)};margin-right:8px"></i>${esc(x.material)}</td><td>${esc(x.share_pct)}%</td><td>${x.belongs ? 'Yes' : '<b style="color:var(--red)">No, out-of-place</b>'}</td></tr>`).join('')}</tbody></table>
-      <p class="mute">${esc(s.aiNotes)}</p>` : `<p class="mute">AI status: ${esc(s.aiStatus)}${s.aiNotes ? ' · ' + esc(s.aiNotes) : ''}</p>`}`);
+      <p class="mute">${esc(s.aiNotes)}</p>
+      <div class="card" style="margin:10px 0 0;background:#FAFCFB">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h3 style="margin:0">Reviewer check ${s.reviewStatus ? `<span class="band ${s.reviewStatus === 'Confirmed' ? 'GREEN' : 'AMBER'}">${esc(s.reviewStatus)}</span>` : ''}</h3>
+          <div style="display:flex;gap:8px"><button class="btn sm" onclick="review('${esc(s.id)}','confirmed')">Confirm AI result</button><button class="btn sec sm" onclick="$('#corr').style.display='block'">Correct</button></div></div>
+        <div id="corr" style="display:none;margin-top:10px">
+          <label class="faint">Reason</label><select id="r_reason" style="width:100%"><option>over-estimated</option><option>under-estimated</option><option>wrong material</option><option>wrong stream</option><option>liner counted</option><option>photo quality</option></select>
+          <label class="faint" style="margin-top:8px;display:block">Corrected composition, one per line: material = share % (use library names)</label>
+          <textarea id="r_mats" rows="5" style="width:100%;font-family:inherit;font-size:13px;padding:8px;border:1px solid #CFD4D9;border-radius:8px">${esc(s.materials.map(x => x.material + ' = ' + x.share_pct).join('\n'))}</textarea>
+          <label class="faint" style="margin-top:8px;display:block">Note (optional)</label><input type="text" id="r_note" style="width:100%">
+          <div style="height:8px"></div><div id="r_msg"></div><button class="btn sm" onclick="review('${esc(s.id)}','corrected')">Save correction</button>
+        </div>
+      </div>` : `<p class="mute">AI status: ${esc(s.aiStatus)}${s.aiNotes ? ' · ' + esc(s.aiNotes) : ''}</p>`}`);
   try { $('#d1').src = await image(s.photo1); $('#d2').src = await image(s.photo2); } catch (e) {}
 }
 function keyForm(){
@@ -366,6 +378,17 @@ function keyForm(){
 async function saveKey(){
   try { await call('setKey', PIN, $('#k_key').value.trim(), $('#k_model').value); closeModal(); renderAdmin(true); }
   catch (e) { $('#k_msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+async function review(id, status){
+  let mats = null, reason = '', note = '';
+  if (status === 'corrected') {
+    reason = $('#r_reason').value; note = $('#r_note').value;
+    mats = $('#r_mats').value.split('\n').map(l => l.split('=')).filter(p => p.length === 2).map(p => ({ material: p[0].trim(), share_pct: Number(p[1]) }));
+    const sum = mats.reduce((a, m) => a + (m.share_pct || 0), 0);
+    if (!mats.length || Math.abs(sum - 100) > 2) { $('#r_msg').innerHTML = '<div class="err">Shares must add up to 100 (now ' + sum + ')</div>'; return; }
+  }
+  try { await call('review', PIN, id, status, reason, note, mats); closeModal(); renderAdmin(true); }
+  catch (e) { alert(e.message); }
 }
 async function analyse(){
   const b = $('#anl'); b.disabled = true; b.textContent = 'Scoring… (up to 5 per run)';
@@ -401,10 +424,26 @@ function renderBins(){
     <div class="card" id="qrsec">
       <div class="noprint" style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">QR cards <span class="mute">(${active.length} active bins)</span></h2><button class="btn sm" onclick="window.print()">Print QR cards</button></div>
       <p class="faint noprint">Print on A4, cut, stick one card on each bin. Scanning opens the capture page for that bin.</p>
-      <div class="qrgrid">${active.map((b, i) => `<div class="qrcard"><div class="id">${esc(b.id)}</div><div class="where">${esc(b.floor)} · ${esc(b.location)}</div><div class="q" id="q${i}"></div><span class="stream">${esc(b.stream)}</span><div class="how">Scan · Photo inside bin · Photo of bag · Submit</div></div>`).join('') || '<p class="faint">No active bins.</p>'}</div>
+      <div class="qrgrid">${active.map((b, i) => `<div class="qrcard" id="qc${i}"><div class="id">${esc(b.id)}</div><div class="where">${esc(b.floor)} · ${esc(b.location)}</div><div class="q" id="q${i}"></div><span class="stream">${esc(b.stream)}</span><div class="how">Scan · Photo inside bin · Photo of bag · Submit</div><div class="acts noprint"><button class="btn sec sm" onclick="dlCard(${i}, '${esc(b.id)}')">Download PNG</button><button class="btn sec sm" onclick="printCard(${i})">Print this card</button></div></div>`).join('') || '<p class="faint">No active bins.</p>'}</div>
+    <div class="card noprint" style="margin-top:14px"><h2>Material library <span class="mute">(${D.catalogue.length} items)</span></h2><p class="faint">Items 1 to 41 are the Concourse D photo catalogue (26 Aug 2026); the rest are proposed du office additions. The AI names materials from this list only; the stream column decides what counts as out-of-place.</p>
+      <div class="wrap" style="max-height:260px;overflow:auto"><table><thead><tr><th>#</th><th>Material</th><th>Belongs in</th></tr></thead><tbody>${D.catalogue.map((m, i) => `<tr><td>${i + 1}</td><td>${esc(m.material)}</td><td>${esc(({GW:'General waste',MR:'Mixed recyclables',PC:'Paper & card',OF:'Organic/food',GL:'Glass',HZ:'Hazardous'})[m.stream] || m.stream)}</td></tr>`).join('')}</tbody></table></div></div>
     </div>`;
   active.forEach((b, i) => { try { new QRCode(document.getElementById('q' + i), { text: link('bin=' + encodeURIComponent(b.id)), width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {} });
 }
+function cardCanvas(i){
+  const card = document.getElementById('qc' + i); const qr = card.querySelector('canvas') || card.querySelector('img');
+  const c = document.createElement('canvas'); c.width = 600; c.height = 760; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 760); x.strokeStyle = '#067A48'; x.lineWidth = 8; x.strokeRect(12, 12, 576, 736);
+  x.fillStyle = '#1A1A1A'; x.textAlign = 'center'; x.font = 'bold 56px Montserrat, Arial'; x.fillText(card.querySelector('.id').textContent, 300, 110);
+  x.font = '22px Arial'; x.fillStyle = '#555'; x.fillText(card.querySelector('.where').textContent, 300, 150);
+  x.drawImage(qr, 150, 190, 300, 300);
+  x.fillStyle = '#067A48'; x.font = 'bold 24px Arial'; x.fillText(card.querySelector('.stream').textContent, 300, 560);
+  x.fillStyle = '#555'; x.font = '20px Arial'; x.fillText('Scan  ·  Photo inside bin  ·  Photo of bag  ·  Submit', 300, 640);
+  x.font = '18px Arial'; x.fillStyle = '#888'; x.fillText('WASTEK Vision · du Telecom pilot', 300, 700);
+  return c;
+}
+function dlCard(i, id){ const a = document.createElement('a'); a.download = 'QR_' + id + '.png'; a.href = cardCanvas(i).toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); }
+function printCard(i){ const card = document.getElementById('qc' + i); card.classList.add('only'); document.body.classList.add('print-one'); const done = () => { card.classList.remove('only'); document.body.classList.remove('print-one'); window.removeEventListener('afterprint', done); }; window.addEventListener('afterprint', done); window.print(); setTimeout(done, 60000); }
 async function addBin(){
   $('#b_msg').innerHTML = '';
   try { await call('addBin', PIN, { id: $('#b_id').value, floor: $('#b_floor').value, location: $('#b_loc').value, stream: $('#b_stream').value }); renderAdmin(true); }
