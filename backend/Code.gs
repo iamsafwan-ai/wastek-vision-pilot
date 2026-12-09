@@ -163,6 +163,7 @@ function api_(action, p) {
       case 'analyse': data = analysePending(p.pin, p.model); break;
       case 'setKey': data = setKey(p.pin, p.key, p.model); break;
       case 'review': data = reviewSubmission(p.pin, p.id, p.status, p.reason, p.note, p.materials); break;
+      case 'deleteSubmission': data = deleteSubmission(p.pin, p.id); break;
       case 'importBins': data = importBins(p.pin, p.rows || []); break;
       case 'getSites': checkPin_(p.pin); data = getSites_(); break;
       case 'addSite': data = addSite(p.pin, p.site || {}); break;
@@ -839,6 +840,33 @@ function reviewSubmission(pin, id, status, reason, note, materials) {
   sh.getRange(s.row, 25, 1, 4).setValues([[status === 'corrected' ? 'Corrected' : 'Confirmed', String(reason || ''), String(note || '').slice(0, 300), now]]);
   invalidate_();
   return { ok: true };
+}
+/** Delete a submission: its row, its two photo files (to Drive trash) and any Corrections rows for it. */
+function deleteSubmission(pin, id) {
+  checkPin_(pin);
+  const key = String(id || '');
+  if (!key) throw new Error('Submission not found');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const s = getSubmissions_().find(x => x.id === key);
+    if (!s) throw new Error('Submission not found');
+    sheet_(CFG.SUBS).deleteRow(s.row);
+    [s.photo1, s.photo2].forEach(function (fid) {
+      if (!fid) return;
+      try { DriveApp.getFileById(fid).setTrashed(true); } catch (err) { /* file already gone: ignore */ }
+    });
+    const csh = sheet_(CFG.CORR);
+    const last = csh.getLastRow();
+    if (last >= 2) {
+      const ids = csh.getRange(2, 2, last - 1, 1).getValues();
+      for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === key) csh.deleteRow(i + 2);
+    }
+    invalidate_();
+  } finally {
+    lock.releaseLock();
+  }
+  return { deleted: true };
 }
 function compText_(mats) { return (mats || []).map(m => m.material + ' ' + m.share_pct + '%').join(', '); }
 function getCorrections_(n) {

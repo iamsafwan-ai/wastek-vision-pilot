@@ -285,6 +285,7 @@ const call = (fn, ...a) => ({
   editSite: () => api('editSite', { pin: a[0], old: a[1], site: a[2] }),
   deleteSite: () => api('deleteSite', { pin: a[0], site: a[1] }),
   setSiteActive: () => api('setSiteActive', { pin: a[0], site: a[1], active: a[2] }),
+  deleteSubmission: () => api('deleteSubmission', { pin: a[0], id: a[1] }),
   importBins: () => api('importBins', { pin: a[0], rows: a[1] })
 }[fn]());
 const link = q => APP.url + (q ? '#' + q : '');
@@ -739,11 +740,11 @@ function renderQueue(){
   $('#main').innerHTML = `${filterBar()}
     <div class="phead"><h1>Inspection Queue</h1><div class="sub">Every submission with its photos and AI result. Open one to confirm or correct it.</div></div>
     ${aiBar()}
-    <div class="card"><div class="wrap"><table><thead><tr><th>Photos</th><th>Time</th><th>Bin</th><th>Stream</th><th>Fill</th><th>Out-of-place</th><th>Band</th><th>Top materials</th><th>Status</th><th>Review</th></tr></thead><tbody>
+    <div class="card"><div class="wrap"><table><thead><tr><th>Photos</th><th>Time</th><th>Bin</th><th>Stream</th><th>Fill</th><th>Out-of-place</th><th>Band</th><th>Top materials</th><th>Status</th><th>Review</th><th></th></tr></thead><tbody>
       ${rows.map(s => { const b = s.aiStatus === 'Done' ? band(s.contamination, s.stream) : 'PENDING'; return `<tr class="click" onclick="detail('${esc(s.id)}')"><td style="white-space:nowrap"><img class="thumb" data-id="${esc(s.photo1)}" alt=""><img class="thumb" data-id="${esc(s.photo2)}" alt=""></td>
         <td style="white-space:nowrap">${esc(fmtTime(s.time))}</td><td><b>${esc(s.binId)}</b><div class="faint">${esc(joinDot([subSite(s), subBuilding(s), s.floor]))}</div></td><td>${esc(sname(s.stream))}</td><td>${esc(s.fill)}</td>
         <td>${s.aiStatus === 'Done' ? pct(s.contamination) : ''}</td><td>${bandPill(b)}</td>
-        <td class="subtle">${esc((s.materials || []).slice(0, 3).map(x => x.material + ' ' + x.share_pct + '%').join(', '))}</td><td>${esc(s.aiStatus)}</td><td>${s.reviewStatus ? bandPill(s.reviewStatus === 'Confirmed' ? 'GREEN' : 'AMBER', s.reviewStatus) : ''}</td></tr>`; }).join('') || '<tr><td colspan="10" class="empty">No inspections yet</td></tr>'}
+        <td class="subtle">${esc((s.materials || []).slice(0, 3).map(x => x.material + ' ' + x.share_pct + '%').join(', '))}</td><td>${esc(s.aiStatus)}</td><td>${s.reviewStatus ? bandPill(s.reviewStatus === 'Confirmed' ? 'GREEN' : 'AMBER', s.reviewStatus) : ''}</td><td><a href="#" style="color:#C8382E;font-size:13px" onclick="event.stopPropagation();event.preventDefault();askDeleteSub('${esc(s.id)}')">Delete</a></td></tr>`; }).join('') || '<tr><td colspan="11" class="empty">No inspections yet</td></tr>'}
     </tbody></table></div></div>`;
   [...document.querySelectorAll('#main .thumb')].slice(0, 40).forEach(loadThumb);
 }
@@ -772,8 +773,39 @@ async function detail(id){
           <label>Note (optional)</label><input type="text" id="r_note">
           <div style="height:10px"></div><div id="r_msg"></div><button class="btn sm" onclick="review('${esc(s.id)}','corrected')">Save correction</button>
         </div>
-      </div>` : `<p class="subtle">AI status: ${esc(s.aiStatus)}${s.aiNotes ? ' · ' + esc(s.aiNotes) : ''}</p>`}`);
+      </div>` : `<p class="subtle">AI status: ${esc(s.aiStatus)}${s.aiNotes ? ' · ' + esc(s.aiNotes) : ''}</p>`}
+    <div id="delBox" style="margin-top:16px;padding-top:12px;border-top:1px solid #E6E6E6"><button class="btn sec sm" style="color:#C8382E" onclick="askDeleteSub('${esc(s.id)}')">Delete this inspection</button></div>`);
   try { $('#d1').src = await image(s.photo1); $('#d2').src = await image(s.photo2); } catch (e) {}
+}
+function delPanel(id){
+  return `<div id="delPanel" style="border:1px solid #C8382E;border-radius:8px;padding:12px">
+    <p style="margin:0 0 10px"><b>Delete this inspection and its two photos? This cannot be undone.</b></p>
+    <div id="del_msg" style="margin-bottom:10px"></div>
+    <button class="btn sm" id="del_go" style="background:#C8382E" onclick="doDeleteSub('${esc(id)}')">Delete</button> <button class="btn sec sm" onclick="cancelDeleteSub('${esc(id)}')">Cancel</button></div>`;
+}
+function askDeleteSub(id){
+  const box = $('#delBox');
+  if (box) { box.innerHTML = delPanel(id); return; }
+  const s = D && D.submissions.find(x => x.id === id); if (!s) return;
+  openModal(`<div style="max-width:520px"><h2>${esc(s.binId)} · ${esc(fmtTime(s.time))}</h2><div id="delBox">${delPanel(id)}</div></div>`);
+}
+function cancelDeleteSub(id){
+  if ($('#d1')) $('#delBox').innerHTML = `<button class="btn sec sm" style="color:#C8382E" onclick="askDeleteSub('${esc(id)}')">Delete this inspection</button>`;
+  else closeModal();
+}
+async function doDeleteSub(id){
+  const go = $('#del_go'); go.disabled = true; go.textContent = 'Deleting...';
+  try { await call('deleteSubmission', PIN, id); }
+  catch (e) { $('#del_msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; go.disabled = false; go.textContent = 'Delete'; return; }
+  closeModal();
+  if (D) {
+    D.submissions = D.submissions.filter(x => x.id !== id);
+    D.pending = D.submissions.filter(x => x.aiStatus === 'Pending').length;
+    if (D.usage) D.usage.scored = D.submissions.filter(x => x.aiStatus === 'Done').length;
+    LS.set('wvp_dash', JSON.stringify(D));
+  }
+  renderPage();
+  refresh();
 }
 async function review(id, status){
   let mats = null, reason = '', note = '';
