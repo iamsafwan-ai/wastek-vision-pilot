@@ -9,7 +9,7 @@
  * Web app (Execute as: Me, Who has access: Anyone).
  */
 
-const SHEET_ID = '19ZB9ejVguUZz6q3Bga6av2XCi0a04MVlS9515Ie7Gik';
+const SHEET_ID = '1h2ONF7mYizkTncMX3QnJ8TRL9BaXf8w4Af8XjS8hAzQ';
 
 const CFG = {
   BINS: 'Bins',
