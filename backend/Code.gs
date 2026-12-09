@@ -1,5 +1,5 @@
 /**
- * WASTEK Vision (multi-site, sites and buildings come from the Bins tab)
+ * WASTEK Vision (multi-site: Company > Site > Building are managed in the Sites tab)
  * Google Apps Script web app (standalone), writing to the Google Sheet in SHEET_ID.
  *
  * This script is the JSON API and storage layer (Sheet + Drive + AI scoring).
@@ -25,6 +25,8 @@ const CFG = {
   ],
   CORR: 'Corrections',
   CORR_HEAD: ['Timestamp', 'Submission ID', 'Bin ID', 'Stream', 'Reason', 'AI composition', 'Corrected composition', 'Note'],
+  SITES: 'Sites',
+  SITE_HEAD: ['Company', 'Site', 'Building', 'Active', 'Added'],
   MAX_ANALYSE_PER_RUN: 5
 };
 
@@ -80,15 +82,37 @@ function materialStream_(name) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Per-execution memo and short-lived CacheService copies              */
+/* One Apps Script execution serves one request, so module-level       */
+/* variables live for that request only.                               */
+/* ------------------------------------------------------------------ */
+let SS_ = null, BINS_ = null, SITES_ = null;
+const SHEETS_ = {};
+const CACHE_BINS_S = 60, CACHE_DASH_S = 30;
+function ss_() { return SS_ || (SS_ = SpreadsheetApp.openById(SHEET_ID)); }
+function cacheGet_(key) {
+  try { const v = CacheService.getScriptCache().get(key); return v ? JSON.parse(v) : null; } catch (err) { return null; }
+}
+function cachePut_(key, obj, seconds) {
+  try { CacheService.getScriptCache().put(key, JSON.stringify(obj), seconds); } catch (err) { /* value over 100 KB: skip caching */ }
+}
+/** Call after any write that changes bins, sites, submissions or settings shown on the dashboard. */
+function invalidate_() {
+  BINS_ = null; SITES_ = null;
+  try { CacheService.getScriptCache().removeAll(['bins', 'dash']); } catch (err) {}
+}
+
+/* ------------------------------------------------------------------ */
 /* Setup and routing                                                   */
 /* ------------------------------------------------------------------ */
 
-/** Run once from the editor. Creates the two tabs, the Drive folder and default properties. */
+/** Run once from the editor. Creates the tabs (Bins, Submissions, Corrections, Sites), the Drive folder and default properties. */
 function setup() {
-  const ss = SpreadsheetApp.openById(SHEET_ID);
+  const ss = ss_();
   ensureSheet_(ss, CFG.BINS, CFG.BIN_HEAD);
   ensureSheet_(ss, CFG.SUBS, CFG.SUB_HEAD);
   ensureSheet_(ss, CFG.CORR, CFG.CORR_HEAD);
+  ensureSheet_(ss, CFG.SITES, CFG.SITE_HEAD);
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty('FOLDER_ID')) {
     const f = DriveApp.createFolder(CFG.FOLDER);
@@ -127,6 +151,8 @@ function api_(action, p) {
       case 'getBin': data = getBin(p.id); break;
       case 'getBins': data = getBins(); break;
       case 'submit': data = submitCapture(p); break;
+      case 'uploadPhoto': data = uploadPhoto(p.binId, p.which, p.photo); break;
+      case 'submitRefs': data = submitRefs(p); break;
       case 'dashboard': data = getDashboard(p.pin); break;
       case 'addBin': data = addBin(p.pin, p.bin || p); break;
       case 'setBinActive': data = setBinActive(p.pin, p.id, p.active === true || p.active === 'true'); break;
@@ -137,6 +163,12 @@ function api_(action, p) {
       case 'analyse': data = analysePending(p.pin, p.model); break;
       case 'setKey': data = setKey(p.pin, p.key, p.model); break;
       case 'review': data = reviewSubmission(p.pin, p.id, p.status, p.reason, p.note, p.materials); break;
+      case 'importBins': data = importBins(p.pin, p.rows || []); break;
+      case 'getSites': checkPin_(p.pin); data = getSites_(); break;
+      case 'addSite': data = addSite(p.pin, p.site || {}); break;
+      case 'editSite': data = editSite(p.pin, p.old || {}, p.site || {}); break;
+      case 'deleteSite': data = deleteSite(p.pin, p.site || {}); break;
+      case 'setSiteActive': data = setSiteActive(p.pin, p.site || {}, p.active === true || p.active === 'true'); break;
       case 'catalogue': data = MATERIALS.map(m => ({ material: m[0], stream: m[1] })); break;
       default: return json_({ ok: false, error: 'Unknown action' });
     }
@@ -156,6 +188,7 @@ function setKey(pin, key, model) {
   const props = PropertiesService.getScriptProperties();
   if (key) props.setProperty('ANTHROPIC_API_KEY', String(key).trim());
   if (model) props.setProperty('MODEL', String(model).trim());
+  invalidate_();
   return { hasKey: !!props.getProperty('ANTHROPIC_API_KEY'), model: props.getProperty('MODEL') || '' };
 }
 
@@ -172,15 +205,21 @@ function setPin(pin, newPin) {
 /* Bins                                                                */
 /* ------------------------------------------------------------------ */
 
+/** Bins list: read once per request, and kept in CacheService for CACHE_BINS_S seconds. */
 function getBins() {
+  if (BINS_) return BINS_;
+  const cached = cacheGet_('bins');
+  if (Array.isArray(cached)) return (BINS_ = cached);
   const sh = sheet_(CFG.BINS);
   const last = sh.getLastRow();
-  if (last < 2) return [];
+  if (last < 2) { BINS_ = []; cachePut_('bins', BINS_, CACHE_BINS_S); return BINS_; }
   const rows = sh.getRange(2, 1, last - 1, CFG.BIN_HEAD.length).getValues();
-  return rows.filter(r => r[0] !== '').map(r => ({
+  BINS_ = rows.filter(r => r[0] !== '').map(r => ({
     id: String(r[0]), site: String(r[1]), building: String(r[2]), floor: String(r[3]), location: String(r[4]), stream: String(r[5]),
     active: String(r[6]).toLowerCase() !== 'no', added: toIso_(r[7])
   }));
+  cachePut_('bins', BINS_, CACHE_BINS_S);
+  return BINS_;
 }
 
 function getBin(id) {
@@ -195,10 +234,12 @@ function addBin(pin, bin) {
   if (!/^[A-Za-z0-9_\-]{2,20}$/.test(id)) throw new Error('Bin ID: 2 to 20 letters, numbers, - or _ only (no spaces).');
   if (CFG.STREAMS.indexOf(bin.stream) < 0) throw new Error('Unknown stream.');
   if (getBin(id)) throw new Error('Bin ID ' + id + ' already exists.');
+  const loc = checkSiteBuilding_(bin.site, bin.building);
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    sheet_(CFG.BINS).appendRow([id, cleanText_(bin.site), cleanText_(bin.building), cleanText_(bin.floor), cleanText_(bin.location), bin.stream, 'Yes', new Date()]);
+    sheet_(CFG.BINS).appendRow([id, loc.site, loc.building, cleanText_(bin.floor), cleanText_(bin.location), bin.stream, 'Yes', new Date()]);
+    invalidate_();
   } finally {
     lock.releaseLock();
   }
@@ -214,6 +255,7 @@ function setBinActive(pin, id, active) {
   for (let i = 0; i < ids.length; i++) {
     if (String(ids[i][0]).toLowerCase() === String(id).toLowerCase()) {
       sh.getRange(i + 2, 7).setValue(active ? 'Yes' : 'No');
+      invalidate_();
       break;
     }
   }
@@ -235,13 +277,15 @@ function editBin(pin, id, bin) {
   checkPin_(pin);
   bin = bin || {};
   if (CFG.STREAMS.indexOf(bin.stream) < 0) throw new Error('Unknown stream.');
+  const loc = checkSiteBuilding_(bin.site, bin.building);
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     const sh = sheet_(CFG.BINS);
     const row = binRow_(sh, id);
     if (!row) throw new Error('Bin ' + id + ' not found.');
-    sh.getRange(row, 2, 1, 5).setValues([[cleanText_(bin.site), cleanText_(bin.building), cleanText_(bin.floor), cleanText_(bin.location), bin.stream]]);
+    sh.getRange(row, 2, 1, 5).setValues([[loc.site, loc.building, cleanText_(bin.floor), cleanText_(bin.location), bin.stream]]);
+    invalidate_();
   } finally {
     lock.releaseLock();
   }
@@ -258,6 +302,7 @@ function deleteBin(pin, id) {
     const row = binRow_(sh, id);
     if (!row) throw new Error('Bin ' + id + ' not found.');
     sh.deleteRow(row);
+    invalidate_();
   } finally {
     lock.releaseLock();
   }
@@ -267,38 +312,317 @@ function deleteBin(pin, id) {
 function cleanText_(v) { return String(v == null ? '' : v).trim().slice(0, 80); }
 
 /* ------------------------------------------------------------------ */
+/* Companies, sites and buildings (Sites tab, one row per building)    */
+/* A site with no buildings yet is one row with an empty Building.     */
+/* Company of a bin is derived from its site name, so a site name     */
+/* belongs to one company only.                                        */
+/* ------------------------------------------------------------------ */
+
+const lc_ = v => String(v == null ? '' : v).trim().toLowerCase();
+
+/** All Sites rows, no PIN check (internal). */
+function getSites_() {
+  if (SITES_) return SITES_;
+  const sh = sheet_(CFG.SITES);
+  const last = sh.getLastRow();
+  if (last < 2) return (SITES_ = []);
+  return SITES_ = sh.getRange(2, 1, last - 1, CFG.SITE_HEAD.length).getValues()
+    .filter(r => String(r[1]).trim() !== '')
+    .map(r => ({ company: String(r[0]).trim(), site: String(r[1]).trim(), building: String(r[2]).trim(), active: String(r[3]).toLowerCase() !== 'no' }));
+}
+
+/** PIN protected list of sites. */
+function getSites(pin) {
+  checkPin_(pin);
+  return getSites_();
+}
+
+/** Row number (1-based) of a company/site/building row in the Sites tab, or 0. Match is case-insensitive. */
+function siteRow_(sh, x) {
+  const last = sh.getLastRow();
+  if (last < 2) return 0;
+  const rows = sh.getRange(2, 1, last - 1, 3).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    if (lc_(rows[i][0]) === lc_(x.company) && lc_(rows[i][1]) === lc_(x.site) && lc_(rows[i][2]) === lc_(x.building)) return i + 2;
+  }
+  return 0;
+}
+
+function cleanSite_(x) {
+  x = x || {};
+  const o = { company: cleanText_(x.company), site: cleanText_(x.site), building: cleanText_(x.building) };
+  if (!o.company) throw new Error('Company is required.');
+  if (!o.site) throw new Error('Site is required.');
+  return o;
+}
+
+/** A site name belongs to one company. Throws when the site exists under another company (rows in skipRows are ignored). */
+function checkSiteCompany_(sites, x, skip) {
+  const other = sites.find((s, i) => i !== skip && lc_(s.site) === lc_(x.site) && lc_(s.company) !== lc_(x.company));
+  if (other) throw new Error('Site ' + other.site + ' already belongs to company ' + other.company + '.');
+}
+
+function binsUsing_(site, building) {
+  return getBins().filter(b => lc_(b.site) === lc_(site) && lc_(b.building) === lc_(building));
+}
+
+/** Add a company/site/building row. A site added without a building replaces nothing; adding the first building to a site fills its empty row. */
+function addSite(pin, x) {
+  checkPin_(pin);
+  const o = cleanSite_(x);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = sheet_(CFG.SITES);
+    const sites = getSites_();
+    checkSiteCompany_(sites, o, -1);
+    if (siteRow_(sh, o)) throw new Error(o.building ? 'Building ' + o.building + ' already exists in ' + o.site + '.' : 'Site ' + o.site + ' already exists.');
+    if (o.building) {
+      const empty = siteRow_(sh, { company: o.company, site: o.site, building: '' });
+      if (empty) { sh.getRange(empty, 3).setValue(o.building); invalidate_(); return { sites: getSites_(), bins: getBins() }; }
+    } else if (sites.some(s => lc_(s.site) === lc_(o.site))) {
+      throw new Error('Site ' + o.site + ' already exists.');
+    }
+    sh.appendRow([o.company, o.site, o.building, 'Yes', new Date()]);
+    invalidate_();
+  } finally {
+    lock.releaseLock();
+  }
+  return { sites: getSites_(), bins: getBins() };
+}
+
+/**
+ * Update one Sites row (old values identify the row).
+ * A new company is applied to every row of the same site, so the site keeps one company.
+ * Bins registered against the old site and building are moved to the new names.
+ */
+function editSite(pin, oldX, newX) {
+  checkPin_(pin);
+  const o = { company: cleanText_(oldX && oldX.company), site: cleanText_(oldX && oldX.site), building: cleanText_(oldX && oldX.building) };
+  const n = cleanSite_(newX);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = sheet_(CFG.SITES);
+    const row = siteRow_(sh, o);
+    if (!row) throw new Error('Site row not found. Refresh and try again.');
+    const sites = getSites_();
+    const dup = siteRow_(sh, n);
+    if (dup && dup !== row) throw new Error('That company, site and building already exist.');
+    /* other rows of the renamed site must not belong to another company, unless they are rows of the same site being recompanied */
+    const sameSite = lc_(n.site) === lc_(o.site);
+    const other = sites.find(s => lc_(s.site) === lc_(n.site) && lc_(s.company) !== lc_(n.company) && !(sameSite && lc_(s.company) === lc_(o.company)));
+    if (other) throw new Error('Site ' + other.site + ' already belongs to company ' + other.company + '.');
+    sh.getRange(row, 1, 1, 3).setValues([[n.company, n.site, n.building]]);
+    /* keep one company per site */
+    if (lc_(n.company) !== lc_(o.company)) {
+      const last = sh.getLastRow();
+      const rows = sh.getRange(2, 1, last - 1, 2).getValues();
+      for (let i = 0; i < rows.length; i++) if (lc_(rows[i][1]) === lc_(n.site)) sh.getRange(i + 2, 1).setValue(n.company);
+    }
+    /* move bins to the new site and building names */
+    if (n.site !== o.site || n.building !== o.building) {
+      const bs = sheet_(CFG.BINS);
+      const last = bs.getLastRow();
+      if (last >= 2) {
+        const rows = bs.getRange(2, 2, last - 1, 2).getValues();
+        let changed = false;
+        rows.forEach(r => { if (lc_(r[0]) === lc_(o.site) && lc_(r[1]) === lc_(o.building)) { r[0] = n.site; r[1] = n.building; changed = true; } });
+        if (changed) bs.getRange(2, 2, last - 1, 2).setValues(rows);
+      }
+    }
+    invalidate_();
+  } finally {
+    lock.releaseLock();
+  }
+  return { sites: getSites_(), bins: getBins() };
+}
+
+/** Delete a Sites row only when no bin is registered against that site and building. */
+function deleteSite(pin, x) {
+  checkPin_(pin);
+  const o = { company: cleanText_(x && x.company), site: cleanText_(x && x.site), building: cleanText_(x && x.building) };
+  if (binsUsing_(o.site, o.building).length) throw new Error('Remove or move the bins first.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = sheet_(CFG.SITES);
+    const row = siteRow_(sh, o);
+    if (!row) throw new Error('Site row not found. Refresh and try again.');
+    sh.deleteRow(row);
+    invalidate_();
+  } finally {
+    lock.releaseLock();
+  }
+  return { sites: getSites_(), bins: getBins() };
+}
+
+function setSiteActive(pin, x, active) {
+  checkPin_(pin);
+  const sh = sheet_(CFG.SITES);
+  const row = siteRow_(sh, { company: cleanText_(x && x.company), site: cleanText_(x && x.site), building: cleanText_(x && x.building) });
+  if (!row) throw new Error('Site row not found. Refresh and try again.');
+  sh.getRange(row, 4).setValue(active ? 'Yes' : 'No');
+  invalidate_();
+  return { sites: getSites_(), bins: getBins() };
+}
+
+/**
+ * Bins must use a site and building from the Sites tab (case-insensitive); the stored text takes the Sites spelling.
+ * While the Sites tab is empty any text is accepted, so the pilot works before setup.
+ */
+function checkSiteBuilding_(site, building) {
+  const s = cleanText_(site), b = cleanText_(building);
+  const sites = getSites_();
+  if (!sites.length) return { site: s, building: b };
+  const hit = sites.find(x => lc_(x.site) === lc_(s) && lc_(x.building) === lc_(b));
+  if (!hit) throw new Error('Site and building not found in Configuration. Add them there first.');
+  return { site: hit.site, building: hit.building };
+}
+
+/* Stream display names used on the dashboard and in import files. */
+const STREAM_ALIAS = { 'general waste': 'General waste', 'mixed recyclables': 'Mixed recyclables', 'paper and card': 'Paper & card', 'paper & card': 'Paper & card', 'food waste': 'Organic/food', 'organic/food': 'Organic/food', 'glass': 'Glass', 'hazardous': 'Hazardous' };
+
+/**
+ * Bulk import. rows: [{id, company, site, building, floor, location, stream}].
+ * Missing Sites rows are created. Bins are written in one setValues call.
+ * Rows whose Bin ID already exists (or repeats in the file) are skipped with a reason.
+ */
+function importBins(pin, rows) {
+  checkPin_(pin);
+  if (!Array.isArray(rows) || !rows.length) throw new Error('No rows to import.');
+  if (rows.length > 2000) throw new Error('Import up to 2000 bins at a time.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  const skipped = [];
+  let added = 0;
+  try {
+    const existing = {};
+    getBins().forEach(b => { existing[lc_(b.id)] = true; });
+    const sites = getSites_().slice();
+    const newSites = [], fillEmpty = [], binRows = [];
+    const now = new Date();
+    rows.forEach(r => {
+      const id = String((r && r.id) || '').trim();
+      if (!id) { skipped.push({ id: '', reason: 'Missing Bin ID' }); return; }
+      if (!/^[A-Za-z0-9_\-]{2,20}$/.test(id)) { skipped.push({ id: id, reason: 'Bin ID: 2 to 20 letters, numbers, - or _ only' }); return; }
+      if (existing[lc_(id)]) { skipped.push({ id: id, reason: 'Bin ID already exists' }); return; }
+      const stream = STREAM_ALIAS[lc_(r.stream)] || (CFG.STREAMS.indexOf(String(r.stream || '').trim()) >= 0 ? String(r.stream).trim() : '');
+      if (!stream) { skipped.push({ id: id, reason: 'Unknown stream' }); return; }
+      const company = cleanText_(r.company), site = cleanText_(r.site), building = cleanText_(r.building);
+      if (!site) { skipped.push({ id: id, reason: 'Missing site' }); return; }
+      let hit = sites.find(x => lc_(x.site) === lc_(site) && lc_(x.building) === lc_(building));
+      const siteOwner = sites.find(x => lc_(x.site) === lc_(site));
+      if (company && siteOwner && lc_(siteOwner.company) !== lc_(company)) { skipped.push({ id: id, reason: 'Site ' + siteOwner.site + ' belongs to company ' + siteOwner.company }); return; }
+      if (!hit) {
+        const co = siteOwner ? siteOwner.company : company;
+        if (!co) { skipped.push({ id: id, reason: 'Missing company for a new site' }); return; }
+        const siteName = siteOwner ? siteOwner.site : site;
+        const empty = building ? sites.find(x => lc_(x.site) === lc_(site) && x.building === '') : null;
+        if (empty) { fillEmpty.push({ company: empty.company, site: empty.site, building: building }); empty.building = building; hit = empty; }
+        else { hit = { company: co, site: siteName, building: building, active: true }; sites.push(hit); newSites.push([co, siteName, building, 'Yes', now]); }
+      }
+      existing[lc_(id)] = true;
+      binRows.push([id, hit.site, hit.building, cleanText_(r.floor), cleanText_(r.location), stream, 'Yes', now]);
+    });
+    const ssh = sheet_(CFG.SITES);
+    fillEmpty.forEach(x => { const row = siteRow_(ssh, { company: x.company, site: x.site, building: '' }); if (row) ssh.getRange(row, 3).setValue(x.building); });
+    if (newSites.length) ssh.getRange(ssh.getLastRow() + 1, 1, newSites.length, CFG.SITE_HEAD.length).setValues(newSites);
+    if (binRows.length) {
+      const bsh = sheet_(CFG.BINS);
+      bsh.getRange(bsh.getLastRow() + 1, 1, binRows.length, CFG.BIN_HEAD.length).setValues(binRows);
+      added = binRows.length;
+    }
+    invalidate_();
+  } finally {
+    lock.releaseLock();
+  }
+  return { added: added, skipped: skipped, sites: getSites_(), bins: getBins() };
+}
+
+/* ------------------------------------------------------------------ */
 /* Capture                                                             */
 /* ------------------------------------------------------------------ */
 
 /**
+ * Original one-request capture, kept for compatibility.
  * payload: { binId, cleaner, fill, note, photo1, photo2 }  (photos as data URLs, JPEG)
  */
 function submitCapture(payload) {
-  const bin = getBin(payload.binId);
-  if (!bin) throw new Error('Unknown bin ' + payload.binId);
-  if (!bin.active) throw new Error('Bin ' + bin.id + ' is inactive.');
+  const bin = activeBin_(payload.binId);
   if (!payload.photo1 || !payload.photo2) throw new Error('Both photos are required.');
 
   const now = new Date();
-  const id = 'S' + Utilities.formatDate(now, Session.getScriptTimeZone(), 'yyMMddHHmmss') + '-' + bin.id;
   const stamp = Utilities.formatDate(now, Session.getScriptTimeZone(), 'yyyyMMdd_HHmmss');
   const folder = folder_();
   const f1 = saveDataUrl_(folder, payload.photo1, stamp + '_' + bin.id + '_1_top.jpg');
   const f2 = saveDataUrl_(folder, payload.photo2, stamp + '_' + bin.id + '_2_side.jpg');
+  return appendSubmission_(bin, payload, f1.getId(), f2.getId(), now);
+}
 
+/** Active bin or an error (capture actions). */
+function activeBin_(binId) {
+  const bin = getBin(binId);
+  if (!bin) throw new Error('Unknown bin ' + binId);
+  if (!bin.active) throw new Error('Bin ' + bin.id + ' is inactive.');
+  return bin;
+}
+
+/**
+ * Fast capture, step 1: the phone uploads each photo as soon as it is taken.
+ * which: 1 (top view) or 2 (side view). Returns { fileId }.
+ */
+function uploadPhoto(binId, which, photo) {
+  const bin = activeBin_(binId);
+  const n = String(which) === '2' ? 2 : 1;
+  if (!photo) throw new Error('Photo is missing.');
+  const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd_HHmmss');
+  const f = saveDataUrl_(folder_(), photo, stamp + '_' + bin.id + '_' + n + (n === 1 ? '_top' : '_side') + '.jpg');
+  return { fileId: f.getId() };
+}
+
+/**
+ * Fast capture, step 2: Submit sends only the two file IDs and the details.
+ * payload: { binId, cleaner, fill, note, photo1Id, photo2Id }
+ */
+function submitRefs(payload) {
+  const bin = activeBin_(payload.binId);
+  if (!payload.photo1Id || !payload.photo2Id) throw new Error('Both photos are required.');
+  if (String(payload.photo1Id) === String(payload.photo2Id)) throw new Error('The two photos must be different files.');
+  checkPilotFile_(payload.photo1Id);
+  checkPilotFile_(payload.photo2Id);
+  return appendSubmission_(bin, payload, String(payload.photo1Id), String(payload.photo2Id), new Date());
+}
+
+/** Throws unless the file exists and sits in the pilot photo folder. */
+function checkPilotFile_(fileId) {
+  let file;
+  try { file = DriveApp.getFileById(String(fileId)); } catch (err) { throw new Error('Photo not found. Please take it again.'); }
+  const folderId = PropertiesService.getScriptProperties().getProperty('FOLDER_ID');
+  const parents = file.getParents();
+  while (parents.hasNext()) if (parents.next().getId() === folderId) return;
+  throw new Error('Not a pilot photo.');
+}
+
+/** Appends one Submissions row. Used by submit (old) and submitRefs (new). */
+function appendSubmission_(bin, payload, photo1Id, photo2Id, now) {
+  const id = 'S' + Utilities.formatDate(now, Session.getScriptTimeZone(), 'yyMMddHHmmss') + '-' + bin.id;
   const row = [
     id, now, bin.id, bin.site, bin.building, bin.floor, bin.location, bin.stream,
     String(payload.cleaner || '').trim().slice(0, 60),
     String(payload.fill || '').slice(0, 20),
     String(payload.note || '').trim().slice(0, 300),
-    f1.getId(), f2.getId(),
-    'Pending', '', '', '', '', '', '', '', '', '', '', '', '', ''
+    photo1Id, photo2Id,
+    'Pending'
   ];
+  /* AI and review columns start empty: pad to the header width */
+  while (row.length < CFG.SUB_HEAD.length) row.push('');
   if (row.length !== CFG.SUB_HEAD.length) throw new Error('Internal error: submission row has ' + row.length + ' columns.');
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
     sheet_(CFG.SUBS).appendRow(row);
+    invalidate_();
   } finally {
     lock.releaseLock();
   }
@@ -331,10 +655,13 @@ function getImage(fileId) {
 
 function getDashboard(pin) {
   checkPin_(pin);
+  const cached = cacheGet_('dash');
+  if (cached && Array.isArray(cached.bins)) return cached;
   const subs = getSubmissions_();
   const props = PropertiesService.getScriptProperties();
-  return {
+  const out = {
     bins: getBins(),
+    sites: getSites_(),
     submissions: subs,
     pending: subs.filter(s => s.aiStatus === 'Pending').length,
     hasKey: !!props.getProperty('ANTHROPIC_API_KEY'),
@@ -344,6 +671,8 @@ function getDashboard(pin) {
     catalogue: MATERIALS.map(m => ({ material: m[0], stream: m[1] })),
     corrections: getCorrections_(5).length
   };
+  cachePut_('dash', out, CACHE_DASH_S);
+  return out;
 }
 
 function getSubmissions_() {
@@ -409,6 +738,7 @@ function analysePendingInternal_() {
       writeAi_(subs[i].row, { status: 'Error', notes: String(err.message).slice(0, 300) });
     }
   }
+  if (done || errors.length) invalidate_();
   const remaining = Math.max(0, subs.length - done - errors.length);
   return { done: done, remaining: remaining, errors: errors };
 }
@@ -507,6 +837,7 @@ function reviewSubmission(pin, id, status, reason, note, materials) {
     sheet_(CFG.CORR).appendRow([now, s.id, s.binId, s.stream, String(reason || ''), compText_(s.materials), compText_(scored.materials), String(note || '').slice(0, 300)]);
   }
   sh.getRange(s.row, 25, 1, 4).setValues([[status === 'corrected' ? 'Corrected' : 'Confirmed', String(reason || ''), String(note || '').slice(0, 300), now]]);
+  invalidate_();
   return { ok: true };
 }
 function compText_(mats) { return (mats || []).map(m => m.material + ' ' + m.share_pct + '%').join(', '); }
@@ -560,12 +891,16 @@ function checkPin_(pin) {
 }
 
 function sheet_(name) {
-  const ss = SpreadsheetApp.openById(SHEET_ID);
+  if (SHEETS_[name]) return SHEETS_[name];
+  const ss = ss_();
   let sh = ss.getSheetByName(name);
   if (!sh && name === CFG.CORR) sh = ensureSheet_(ss, CFG.CORR, CFG.CORR_HEAD);
+  if (!sh && name === CFG.SITES) sh = ensureSheet_(ss, CFG.SITES, CFG.SITE_HEAD);
   if (!sh) throw new Error('Sheet "' + name + '" not found. Run setup() first.');
   if (name === CFG.SUBS) fixHeader_(sh, CFG.SUB_HEAD);
   if (name === CFG.BINS) fixHeader_(sh, CFG.BIN_HEAD);
+  if (name === CFG.SITES) fixHeader_(sh, CFG.SITE_HEAD);
+  SHEETS_[name] = sh;
   return sh;
 }
 
@@ -607,12 +942,13 @@ function round1_(n) {
   return isFinite(n) ? Math.round(n * 10) / 10 : 0;
 }
 
-/** Run from the editor only. Clears all pilot rows (Bins, Submissions, Corrections) but keeps headers and photos. */
+/** Run from the editor only. Clears all pilot rows (Bins, Submissions, Corrections) but keeps headers, photos and the Sites tab. */
 function resetPilotData() {
-  const ss = SpreadsheetApp.openById(SHEET_ID);
+  const ss = ss_();
   [CFG.BINS, CFG.SUBS, CFG.CORR].forEach(function (name) {
     const sh = ss.getSheetByName(name);
     if (sh && sh.getLastRow() > 1) sh.deleteRows(2, sh.getLastRow() - 1);
   });
+  invalidate_();
   Logger.log('Pilot rows cleared.');
 }

@@ -6,9 +6,10 @@
 <title>WASTEK Vision</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js';document.head.appendChild(s);"></script>
+<!-- fonts load without blocking the first paint (capture page renders with fallback fonts first) -->
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet"></noscript>
+<!-- Chart.js, qrcodejs and SheetJS are loaded on demand by loadLib() (never on the capture page) -->
 <style>
   :root {
     --ink:#1A1A1A; --body:#333333; --subtle:#666666; --faint:#8A8A8A; --line:#E5E5E5; --surface:#F5F5F5; --card:#FFFFFF;
@@ -183,6 +184,8 @@
   .shot input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; }
   .shot .tap { display:inline-flex; align-items:center; gap:8px; background:var(--green); color:#fff; font-weight:700; border-radius:8px; padding:12px 20px; font-size:16px; }
   .shot .hint { font-size:14px; color:var(--subtle); }
+  .upst { font-size:14px; color:var(--subtle); margin-top:8px; min-height:20px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .upst .spin { width:14px; height:14px; border-width:2px; } .upst.ok { color:var(--deep); font-weight:700; } .upst.bad { color:#8E1E16; }
   .shot svg { width:40px; height:40px; stroke:var(--deep); }
   .chips { display:flex; gap:8px; flex-wrap:wrap; }
   .chip { padding:11px 16px; border:1px solid #D6D6D6; border-radius:999px; background:#fff; font-size:15px; cursor:pointer; min-height:44px; display:inline-flex; align-items:center; }
@@ -191,7 +194,7 @@
   .cap input[type=text] { font-size:16px; padding:13px 14px; }
   .cap .btn { width:100%; padding:16px; font-size:17px; min-height:54px; }
   .ok-screen { text-align:center; padding:34px 14px; }
-  .ok-screen .big { width:76px; height:76px; border-radius:50%; background:var(--tint); color:var(--green); font-size:44px; font-weight:700; display:flex; align-items:center; justify-content:center; margin:0 auto 14px; }
+  .ok-screen .big { width:76px; height:76px; border-radius:50%; background:var(--green); color:#fff; font-size:44px; font-weight:700; display:flex; align-items:center; justify-content:center; margin:0 auto 14px; }
 
   /* configuration */
   .cfg { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; }
@@ -242,10 +245,13 @@
 <script>
   const API_URL = 'https://script.google.com/macros/s/AKfycbw3tYySoN1-G_8-ANh92aoTrselNSLjRdyPRbKdN21oWbzTrfxiVBkVwbxquPatO3gxYQ/exec';
   const h = location.hash || '';
+  /* capture link: #bin=ID&s=site&b=building&f=floor&l=location&st=stream code (older links carry only #bin=ID) */
+  const HP = new URLSearchParams(h.startsWith('#bin=') ? h.slice(1) : '');
   const ROUTES = { '#comp': 'comp', '#queue': 'queue', '#bins': 'bins', '#library': 'library', '#config': 'config', '#how': 'how' };
   const APP = {
     view: h.startsWith('#bin=') ? 'capture' : 'admin',
-    binId: h.startsWith('#bin=') ? decodeURIComponent(h.slice(5)) : '',
+    binId: HP.get('bin') || '',
+    hint: ['s', 'b', 'f', 'l', 'st'].some(k => HP.get(k)) ? { site: HP.get('s') || '', building: HP.get('b') || '', floor: HP.get('f') || '', location: HP.get('l') || '', st: HP.get('st') || '' } : null,
     url: location.origin + location.pathname,
     streams: ['General waste', 'Mixed recyclables', 'Paper & card', 'Organic/food', 'Glass', 'Hazardous']
   };
@@ -274,9 +280,37 @@ const call = (fn, ...a) => ({
   getImage: () => api('image', { pin: PIN, id: a[0] }),
   analysePending: () => api('analyse', { pin: a[0], model: a[1] }),
   setKey: () => api('setKey', { pin: a[0], key: a[1], model: a[2] }),
-  review: () => api('review', { pin: a[0], id: a[1], status: a[2], reason: a[3], note: a[4], materials: a[5] })
+  review: () => api('review', { pin: a[0], id: a[1], status: a[2], reason: a[3], note: a[4], materials: a[5] }),
+  addSite: () => api('addSite', { pin: a[0], site: a[1] }),
+  editSite: () => api('editSite', { pin: a[0], old: a[1], site: a[2] }),
+  deleteSite: () => api('deleteSite', { pin: a[0], site: a[1] }),
+  setSiteActive: () => api('setSiteActive', { pin: a[0], site: a[1], active: a[2] }),
+  importBins: () => api('importBins', { pin: a[0], rows: a[1] })
 }[fn]());
 const link = q => APP.url + (q ? '#' + q : '');
+/* short stream codes for the QR link */
+const SCODE = { 'General waste': 'GW', 'Mixed recyclables': 'MR', 'Paper & card': 'PC', 'Organic/food': 'OF', 'Glass': 'GL', 'Hazardous': 'HZ' };
+const SFROM = Object.fromEntries(Object.entries(SCODE).map(([k, v]) => [v, k]));
+function binLink(b){
+  const q = ['bin=' + encodeURIComponent(b.id)];
+  [['s', b.site], ['b', b.building], ['f', b.floor], ['l', b.location]].forEach(([k, v]) => { if (v) q.push(k + '=' + encodeURIComponent(v)); });
+  if (SCODE[b.stream]) q.push('st=' + SCODE[b.stream]);
+  return link(q.join('&'));
+}
+/* third-party libraries, loaded on demand (each at most once) */
+const LIBS = {
+  qr: ['https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'],
+  chart: ['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js'],
+  xlsx: ['https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js']
+};
+function loadScript(src){
+  return new Promise((resolve, reject) => { const el = document.createElement('script'); el.src = src; el.async = true; el.onload = resolve; el.onerror = () => { el.remove(); reject(new Error('Could not load ' + src)); }; document.head.appendChild(el); });
+}
+function loadLib(name){
+  loadLib.p = loadLib.p || {};
+  if (!loadLib.p[name]) loadLib.p[name] = LIBS[name].reduce((p, src) => p.catch(() => loadScript(src)), Promise.reject()).catch(e => { delete loadLib.p[name]; throw e; });
+  return loadLib.p[name];
+}
 const fmtTime = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleString('en-GB', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }); };
 const monthKey = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 const pct = v => (v === null || v === undefined || isNaN(v)) ? 'n/a' : (Math.round(v * 10) / 10) + '%';
@@ -336,20 +370,40 @@ function compress(file, maxSide, quality){
 async function renderCapture(){
   $('#root').innerHTML = `<div class="caphd"><img src="img/wastek.png" alt="WASTEK" class="cap-wm"></div><div class="cap" id="main"><div class="cstep"><span class="spin"></span> Loading...</div></div>`;
   const m = $('#main');
+  /* fire the bin check at once: it also wakes the backend before the cleaner presses Submit */
+  const pending = call('getBin', APP.binId);
+  const badBin = bin => !bin ? `Bin "${esc(APP.binId)}" is not registered. Please tell your supervisor.` : !bin.active ? `Bin ${esc(bin.id)} is not active in the pilot.` : '';
+  if (APP.hint) {
+    /* new QR links carry the bin details: render now, confirm in the background */
+    const hn = APP.hint;
+    captureForm({ id: APP.binId, site: hn.site, building: hn.building, floor: hn.floor, location: hn.location, stream: SFROM[hn.st] || hn.st, active: true });
+    pending.then(bin => {
+      const bad = badBin(bin);
+      if (bad) { $('#main').innerHTML = `<div class="err">${bad}</div>`; return; }
+      window.BIN = bin;
+      const w = $('#binWhere'); if (w) w.textContent = joinDot([bin.site, bin.building, bin.floor, bin.location]);
+      const st = $('#binStream'); if (st) st.textContent = sname(bin.stream);
+    }).catch(() => { /* offline or slow: Submit reports any problem */ });
+    return;
+  }
   let bin;
-  try { bin = await call('getBin', APP.binId); } catch (e) { m.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
-  if (!bin) { m.innerHTML = `<div class="err">Bin "${esc(APP.binId)}" is not registered. Please tell your supervisor.</div>`; return; }
-  if (!bin.active) { m.innerHTML = `<div class="err">Bin ${esc(bin.id)} is not active in the pilot.</div>`; return; }
+  try { bin = await pending; } catch (e) { m.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  const bad = badBin(bin);
+  if (bad) { m.innerHTML = `<div class="err">${bad}</div>`; return; }
+  captureForm(bin);
+}
+function captureForm(bin){
+  const m = $('#main');
   const cleaner = LS.get('wv_cleaner') || '';
   m.innerHTML = `
-    <div class="cstep"><div class="bin"><div class="id">${esc(bin.id)}</div><div class="where">${esc(joinDot([bin.site, bin.building, bin.floor, bin.location]))}</div><span class="stream">${esc(sname(bin.stream))}</span></div></div>
+    <div class="cstep"><div class="bin"><div class="id">${esc(bin.id)}</div><div class="where" id="binWhere">${esc(joinDot([bin.site, bin.building, bin.floor, bin.location]))}</div><span class="stream" id="binStream">${esc(sname(bin.stream))}</span></div></div>
     <div class="cstep">
       <div class="sh"><div class="sn">1</div><div><div class="st">Photo inside the bin</div><div class="sd">Top view, before you remove the bag</div></div></div>
-      <div class="shot" id="s1">${ICON.cam}<span class="tap">Take photo 1</span><input type="file" accept="image/*" capture="environment" onchange="pick(this,1)"></div>
+      <div class="shot" id="s1">${ICON.cam}<span class="tap">Take photo 1</span><input type="file" accept="image/*" capture="environment" onchange="pick(this,1)"></div><div class="upst" id="u1"></div>
     </div>
     <div class="cstep">
       <div class="sh"><div class="sn">2</div><div><div class="st">Photo of the bag</div><div class="sd">Side view, after you remove it from the bin</div></div></div>
-      <div class="shot" id="s2">${ICON.cam}<span class="tap">Take photo 2</span><input type="file" accept="image/*" capture="environment" onchange="pick(this,2)"></div>
+      <div class="shot" id="s2">${ICON.cam}<span class="tap">Take photo 2</span><input type="file" accept="image/*" capture="environment" onchange="pick(this,2)"></div><div class="upst" id="u2"></div>
     </div>
     <div class="cstep">
       <div class="sh"><div class="sn">3</div><div><div class="st">A few details</div><div class="sd">Optional, skip if you are busy</div></div></div>
@@ -361,7 +415,7 @@ async function renderCapture(){
     <div id="msg" style="margin-bottom:10px"></div>
     <button class="btn" id="submit" disabled onclick="submit()">Submit</button>
     <p class="faint" style="text-align:center;margin-top:10px">Take both photos to enable Submit</p>`;
-  window.BIN = bin; window.PHOTOS = {};
+  window.BIN = bin; window.PHOTOS = {}; window.UP = {};
 }
 function chip(el){ [...el.parentNode.children].forEach(c => c.classList.remove('on')); el.classList.add('on'); }
 async function pick(input, n){
@@ -369,30 +423,68 @@ async function pick(input, n){
   const box = $('#s' + n);
   box.innerHTML = `<span class="spin"></span><div class="hint">Preparing photo...</div>`;
   try {
-    const data = await compress(f, 1024, 0.8);
+    const data = await compress(f, 960, 0.7);
     PHOTOS[n] = data; box.classList.add('ok');
     box.innerHTML = `<img src="${data}" alt="Photo ${n}"><div class="hint">Photo ${n} ready · tap to retake</div><input type="file" accept="image/*" capture="environment" onchange="pick(this,${n})">`;
+    startUpload(n);
   } catch (e) {
     box.innerHTML = `<div class="err">${esc(e.message)}</div><span class="tap">Try again</span><input type="file" accept="image/*" capture="environment" onchange="pick(this,${n})">`;
   }
   $('#submit').disabled = !(PHOTOS[1] && PHOTOS[2]);
 }
+/* each photo is uploaded as soon as it is ready; one automatic retry, then a Retry button */
+let UPSEQ = 0;
+function startUpload(n){
+  const st = UP[n] = { seq: ++UPSEQ, state: 'up', id: '', err: '' };
+  const data = PHOTOS[n];
+  upStatus(n);
+  st.p = (async () => {
+    let last;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const r = await api('uploadPhoto', { binId: BIN.id, which: n, photo: data });
+        if (UP[n] === st) { st.id = r.fileId; st.state = 'ok'; upStatus(n); }
+        return r.fileId;
+      } catch (e) { last = e; }
+    }
+    if (UP[n] === st) { st.state = 'fail'; st.err = last.message; upStatus(n); }
+    throw last;
+  })();
+  st.p.catch(() => {});
+  return st;
+}
+function upStatus(n){
+  const el = $('#u' + n), st = UP[n]; if (!el || !st) return;
+  if (st.state === 'up') { el.className = 'upst'; el.innerHTML = '<span class="spin"></span> Uploading...'; }
+  else if (st.state === 'ok') { el.className = 'upst ok'; el.textContent = '✓ Uploaded'; }
+  else { el.className = 'upst bad'; el.innerHTML = `Upload failed. <button class="btn sec sm" onclick="startUpload(${n})">Retry</button>`; }
+}
 async function submit(){
-  const btn = $('#submit'); btn.disabled = true; btn.innerHTML = '<span class="spin" style="border-top-color:#fff;border-color:rgba(255,255,255,.4)"></span> Uploading...';
+  const t0 = performance.now();
+  const btn = $('#submit'); btn.disabled = true;
+  const spin = '<span class="spin" style="border-top-color:#fff;border-color:rgba(255,255,255,.4)"></span> ';
   const cleaner = $('#cleaner').value.trim(); LS.set('wv_cleaner', cleaner);
   const fillEl = $('#fill .chip.on');
   try {
-    const r = await call('submitCapture', { binId: BIN.id, cleaner, fill: fillEl ? fillEl.textContent : '', note: $('#note').value, photo1: PHOTOS[1], photo2: PHOTOS[2] });
-    $('#main').innerHTML = `<div class="cstep ok-screen"><div class="big">✓</div><h1>Thank you, submitted</h1><p class="subtle">${esc(BIN.id)} · ${esc(fmtTime(r.time))}</p><p class="faint">Ref ${esc(r.id)}</p><div style="height:16px"></div><button class="btn sec" onclick="location.reload()">Submit another for this bin</button></div>`;
+    /* a failed upload is tried again; one still in flight is awaited */
+    [1, 2].forEach(n => { if (!UP[n] || UP[n].state === 'fail') startUpload(n); });
+    if (UP[1].state !== 'ok' || UP[2].state !== 'ok') btn.innerHTML = spin + 'Uploading 2 photos...';
+    const ids = await Promise.all([UP[1].p, UP[2].p]);
+    btn.innerHTML = spin + 'Saving...';
+    const r = await api('submitRefs', { binId: BIN.id, cleaner, fill: fillEl ? fillEl.textContent : '', note: $('#note').value, photo1Id: ids[0], photo2Id: ids[1] });
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    $('#main').innerHTML = `<div class="cstep ok-screen"><div class="big">✓</div><h1>Done. Thank you.</h1><p class="subtle">${esc(BIN.id)} · ${esc(fmtTime(r.time))}</p><p class="faint">Ref ${esc(r.id)}</p><p style="font-size:16px;margin-top:16px"><b>Next bin:</b> scan the QR card on the next bin.</p><div style="height:8px"></div><button class="btn sec" onclick="location.reload()">Submit another for this bin</button></div>
+      <p class="faint" style="text-align:center">Saved in ${secs} s</p>`;
   } catch (e) {
-    $('#msg').innerHTML = `<div class="err">Upload failed: ${esc(e.message)}. Please try again.</div>`;
-    btn.disabled = false; btn.textContent = 'Submit';
+    /* photos stay ready, the cleaner only presses Retry */
+    $('#msg').innerHTML = `<div class="err">Upload failed: ${esc(e.message)}. Your photos are kept. Press Retry.</div>`;
+    btn.disabled = false; btn.textContent = 'Retry';
   }
 }
 
 /* ================= ADMIN SHELL ================= */
-let D = null, IMG = {}, CH = {}, PAGE = ROUTES[h] || 'comp', F = { period: '30', from: '', to: '', site: '', building: '', floor: '', stream: '', bin: '' };
-let REQ = 0, RENDERED_BINS = null, AIMSG = '';
+let D = null, IMG = {}, CH = {}, PAGE = ROUTES[h] || 'comp', F = { period: '30', from: '', to: '', company: '', site: '', building: '', floor: '', stream: '', bin: '' };
+let REQ = 0, RENDERED_BINS = null, RENDERED_SITES = null, AIMSG = '';
 const PAGES = [['comp', 'Composition and Contamination'], ['queue', 'Inspection Queue'], ['bins', 'Bins and QR cards'], ['library', 'Material library'], ['config', 'Configuration'], ['how', 'How it works']];
 function shell(){
   if (!$('.app')) {
@@ -460,8 +552,8 @@ async function refresh(){
   D = nd;
   LS.set('wvp_dash', after); LS.set('wvp_bins', binsJson);
   if (PAGE === 'how') return;
-  if (PAGE === 'bins') { if (binsJson !== RENDERED_BINS) renderBins(D.bins); return; }
-  if (PAGE === 'config' && $('#cfgPage')) { $('#cfgStatus').innerHTML = cfgStatus(); return; }
+  if (PAGE === 'bins') { if (binsJson !== RENDERED_BINS || JSON.stringify(SITES()) !== RENDERED_SITES) renderBins(D.bins); return; }
+  if (PAGE === 'config' && $('#cfgPage')) { $('#cfgStatus').innerHTML = cfgStatus(); renderSitesTable(); return; }
   if (before !== after || !$('#main') || /Loading/.test($('#main').textContent)) renderPage();
 }
 
@@ -471,14 +563,21 @@ function binById(id){ if (!binById.src || binById.src !== D.bins) { binById.src 
 /* submissions store site and building from capture time; older rows fall back to the bin's current values */
 const subSite = s => s.site || ((binById(s.binId) || {}).site || '');
 const subBuilding = s => s.building || ((binById(s.binId) || {}).building || '');
-const binsInSite = () => D.bins.filter(b => !F.site || b.site === F.site);
+/* Company > Site > Building from the Sites list (Configuration); the company of a bin or submission is derived from its site name */
+const SITES = () => (D && Array.isArray(D.sites)) ? D.sites : [];
+const lc = v => String(v == null ? '' : v).trim().toLowerCase();
+function companyOf(site){ const k = lc(site); const r = SITES().find(x => lc(x.site) === k); return r ? r.company : ''; }
+const binsInCompany = () => D.bins.filter(b => !F.company || companyOf(b.site) === F.company);
+const binsInSite = () => binsInCompany().filter(b => !F.site || b.site === F.site);
 const binsInBuilding = () => binsInSite().filter(b => !F.building || b.building === F.building);
-function sites(){ return uniq(D.bins.map(b => b.site)); }
-function buildings(){ return uniq(binsInSite().map(b => b.building)); }
+function companies(){ return uniq(SITES().map(x => x.company)); }
+function sites(){ return uniq(SITES().filter(x => !F.company || x.company === F.company).map(x => x.site).concat(binsInCompany().map(b => b.site))); }
+function buildings(){ return uniq(SITES().filter(x => (!F.company || x.company === F.company) && (!F.site || x.site === F.site)).map(x => x.building).concat(binsInSite().map(b => b.building))); }
 function floors(){ return uniq(binsInBuilding().map(b => b.floor)); }
 function binOptions(){ return binsInBuilding().filter(b => (!F.floor || b.floor === F.floor) && (!F.stream || b.stream === F.stream)); }
-/* location filters only (site, building, floor, stream, bin); the period is applied separately */
+/* location filters only (company, site, building, floor, stream, bin); the period is applied separately */
 function matchLoc(s){
+  if (F.company && companyOf(subSite(s)) !== F.company) return false;
   if (F.site && subSite(s) !== F.site) return false;
   if (F.building && subBuilding(s) !== F.building) return false;
   if (F.floor && s.floor !== F.floor) return false;
@@ -510,6 +609,7 @@ function filtered(prev){ return D.submissions.filter(s => matchLoc(s) && inPerio
 function setF(k, v){
   F[k] = v;
   if (k === 'period' && v === 'custom' && !F.from && !F.to) { const a = new Date(); a.setDate(a.getDate() - 30); F.from = isoDay(a); F.to = isoDay(new Date()); }
+  if (F.site && !sites().includes(F.site)) F.site = '';
   if (F.building && !buildings().includes(F.building)) F.building = '';
   if (F.floor && !floors().includes(F.floor)) F.floor = '';
   if (F.bin && !binOptions().some(b => b.id === F.bin)) F.bin = '';
@@ -519,6 +619,7 @@ function filterBar(){
   const opt = (k, list, label) => `<option value="">All</option>${list.map(v => `<option value="${esc(v)}" ${F[k] === v ? 'selected' : ''}>${esc(label ? label(v) : v)}</option>`).join('')}`;
   const custom = F.period === 'custom';
   return `<div class="filters noprint">
+    <div class="fld"><label>Company</label><select onchange="setF('company',this.value)">${opt('company', companies())}</select></div>
     <div class="fld"><label>Site</label><select onchange="setF('site',this.value)">${opt('site', sites())}</select></div>
     <div class="fld"><label>Building</label><select onchange="setF('building',this.value)">${opt('building', buildings())}</select></div>
     <div class="fld"><label>Floor</label><select onchange="setF('floor',this.value)">${opt('floor', floors())}</select></div>
@@ -574,17 +675,17 @@ function renderComp(){
     </div>`;
   }).join('');
   /* by-bin table */
-  const byBin = D.bins.filter(b => b.active && (!F.site || b.site === F.site) && (!F.building || b.building === F.building) && (!F.floor || b.floor === F.floor) && (!F.stream || b.stream === F.stream) && (!F.bin || b.id === F.bin)).map(b => {
+  const byBin = D.bins.filter(b => b.active && (!F.company || companyOf(b.site) === F.company) && (!F.site || b.site === F.site) && (!F.building || b.building === F.building) && (!F.floor || b.floor === F.floor) && (!F.stream || b.stream === F.stream) && (!F.bin || b.id === F.bin)).map(b => {
     const a = agg(subs.filter(s => s.binId === b.id)); const bd = band(a.rate, b.stream);
     const has = D.submissions.some(s => s.binId === b.id);
-    return `<tr ${has ? `class="click" onclick="openLatest('${esc(b.id)}')" title="Open the latest submission"` : ''}><td>${esc(b.site)}</td><td>${esc(b.building)}</td><td><b>${esc(b.id)}</b>${b.location ? `<div class="faint">${esc(b.location)}</div>` : ''}</td><td>${esc(b.floor)}</td><td>${esc(sname(b.stream))}</td><td>${a.n}</td><td>${pct(a.rate)}</td><td>${bandPill(bd)}</td><td>${a.top[0] ? esc(a.top[0].material) : 'None'}</td></tr>`;
+    return `<tr ${has ? `class="click" onclick="openLatest('${esc(b.id)}')" title="Open the latest submission"` : ''}><td>${esc(companyOf(b.site))}</td><td>${esc(b.site)}</td><td>${esc(b.building)}</td><td><b>${esc(b.id)}</b>${b.location ? `<div class="faint">${esc(b.location)}</div>` : ''}</td><td>${esc(b.floor)}</td><td>${esc(sname(b.stream))}</td><td>${a.n}</td><td>${pct(a.rate)}</td><td>${bandPill(bd)}</td><td>${a.top[0] ? esc(a.top[0].material) : 'None'}</td></tr>`;
   }).join('');
   $('#main').innerHTML = `${filterBar()}
-    <div class="phead"><h1>Composition and Contamination</h1><div class="sub">${F.site ? esc(joinDot([F.site, F.building])) + ' · ' : ''}Rating scales: general waste 10/25/50%, recyclables and food 5/10/20%</div></div>
+    <div class="phead"><h1>Composition and Contamination</h1><div class="sub">${F.company || F.site ? esc(joinDot([F.company, F.site, F.building])) + ' · ' : ''}Rating scales: general waste 10/25/50%, recyclables and food 5/10/20%</div></div>
     ${aiBar()}
     <div class="cards3">${cards}</div>
-    <div class="card"><div class="rowhead"><h2 style="margin:0">Out-of-place rate by month, per stream</h2><span class="faint">${F.period === 'custom' ? 'Months in the custom range' : 'Up to 12 months'} · site, building, floor, stream and bin filters apply</span></div><div style="height:10px"></div><div id="chartWrap"><div class="chartbox"><canvas id="c1"></canvas></div></div></div>
-    <div class="card"><h2>Composition by bin</h2><div class="wrap"><table><thead><tr><th>Site</th><th>Building</th><th>Bin</th><th>Floor</th><th>Stream</th><th>Inspections</th><th>Out-of-place rate</th><th>Band</th><th>Top out-of-place material</th></tr></thead><tbody>${byBin || '<tr><td colspan="9" class="empty">No active bins</td></tr>'}</tbody></table></div></div>
+    <div class="card"><div class="rowhead"><h2 style="margin:0">Out-of-place rate by month, per stream</h2><span class="faint">${F.period === 'custom' ? 'Months in the custom range' : 'Up to 12 months'} · company, site, building, floor, stream and bin filters apply</span></div><div style="height:10px"></div><div id="chartWrap"><div class="chartbox"><canvas id="c1"></canvas></div></div></div>
+    <div class="card"><h2>Composition by bin</h2><div class="wrap"><table><thead><tr><th>Company</th><th>Site</th><th>Building</th><th>Bin</th><th>Floor</th><th>Stream</th><th>Inspections</th><th>Out-of-place rate</th><th>Band</th><th>Top out-of-place material</th></tr></thead><tbody>${byBin || '<tr><td colspan="10" class="empty">No active bins</td></tr>'}</tbody></table></div></div>
     <div class="foot">Shares are estimates by apparent volume from photos. Weights come from WASTEK scales.</div>`;
   trendChart(streams);
 }
@@ -603,7 +704,12 @@ function trendChart(streams){
   const subs = D.submissions.filter(s => s.aiStatus === 'Done' && matchLoc(s) && streams.includes(s.stream));
   const keys = [...new Set(subs.map(s => monthKey(s.time)).filter(Boolean))].sort();
   if (!keys.length) { $('#chartWrap').innerHTML = '<div class="empty">No inspections yet</div>'; return; }
-  if (typeof Chart === 'undefined') { $('#chartWrap').innerHTML = '<div class="empty">Chart library did not load. Check the internet connection and press Refresh.</div>'; return; }
+  if (typeof Chart === 'undefined') {
+    $('#chartWrap').innerHTML = '<div class="chartbox"><span class="spin"></span> Loading chart...</div>';
+    loadLib('chart').then(() => { if (PAGE === 'comp' && $('#chartWrap')) { $('#chartWrap').innerHTML = '<div class="chartbox"><canvas id="c1"></canvas></div>'; trendChart(streams); } })
+      .catch(() => { if ($('#chartWrap')) $('#chartWrap').innerHTML = '<div class="empty">Chart library did not load. Check the internet connection and press Refresh.</div>'; });
+    return;
+  }
   /* continuous months from the first month with data to the current month, last 12 at most */
   const months = []; const [y0, m0] = keys[0].split('-').map(Number); const d = new Date(y0, m0 - 1, 1); const end = new Date(); end.setDate(1);
   /* Custom period: only the months inside the custom range */
@@ -707,7 +813,18 @@ function cfgStatus(){
 }
 function renderConfig(){
   $('#main').innerHTML = `<div id="cfgPage">
-    <div class="phead"><h1>Configuration</h1><div class="sub">AI connection, access PIN and data stored on this device</div></div>
+    <div class="phead"><h1>Configuration</h1><div class="sub">Companies, sites and buildings, AI connection, access PIN and data stored on this device</div></div>
+    <div class="card"><h2>Companies, sites and buildings</h2>
+      <p class="subtle" style="margin-top:0">One row per building. Bins are registered against a site and building.</p>
+      <div id="sitesDl"></div>
+      <div class="addgrid">
+        <div class="fld"><label>Company</label><input type="text" id="st_company" list="dl_company" placeholder="Company name"></div>
+        <div class="fld"><label>Site</label><input type="text" id="st_site" list="dl_csite" placeholder="Site name"></div>
+        <div class="fld"><label>Building</label><input type="text" id="st_building" placeholder="Building name"></div>
+        <div class="fld"><button class="btn" id="st_add" onclick="addSiteRow()">Add</button></div>
+      </div><div id="st_msg" style="margin-top:10px"></div>
+      <div style="height:12px"></div><div class="wrap" id="sitesTable"></div>
+    </div>
     <div class="cfg">
       <div class="card"><h2>Status</h2><div id="cfgStatus">${cfgStatus()}</div></div>
       <div class="card"><h2>Connect Claude</h2>
@@ -726,6 +843,76 @@ function renderConfig(){
         <div id="c_msg"></div><button class="btn sec" onclick="clearDeviceCache()">Clear cached data on this device</button>
       </div>
     </div></div>`;
+  RENDERED_SITES = null; renderSitesTable();
+}
+/* sites table and datalists; redrawn only when the list changes, so the add form keeps what is typed */
+function renderSitesTable(){
+  const list = SITES(), json = JSON.stringify(list);
+  if (!$('#sitesTable') || json === RENDERED_SITES) return;
+  RENDERED_SITES = json;
+  const dl = (id, vals) => `<datalist id="${id}">${uniq(vals).map(v => `<option value="${esc(v)}"></option>`).join('')}</datalist>`;
+  $('#sitesDl').innerHTML = dl('dl_company', list.map(x => x.company)) + dl('dl_csite', list.map(x => x.site));
+  const rows = list.slice().sort((a, b) => (a.company + '|' + a.site + '|' + a.building).localeCompare(b.company + '|' + b.site + '|' + b.building, undefined, { numeric: true }));
+  $('#sitesTable').innerHTML = `<table><thead><tr><th>Company</th><th>Site</th><th>Building</th><th>Status</th><th>Edit</th><th>Delete</th></tr></thead><tbody>${rows.map(x => { const i = list.indexOf(x); return `<tr><td>${esc(x.company)}</td><td>${esc(x.site)}</td><td>${x.building ? esc(x.building) : '<span class="faint">No building yet</span>'}</td>
+    <td style="white-space:nowrap">${x.active ? '<span class="pill-on">Active</span>' : '<span class="pill-off">Inactive</span>'} <button class="btn sec sm" onclick="toggleSite(${i})">${x.active ? 'Deactivate' : 'Activate'}</button></td>
+    <td><button class="btn sec sm" onclick="editSiteForm(${i})">Edit</button></td><td><button class="btn sec sm" onclick="deleteSiteConfirm(${i})">Delete</button></td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">No sites yet. Add the first company, site and building above.</td></tr>'}</tbody></table>`;
+}
+const siteKey = x => ({ company: x.company, site: x.site, building: x.building });
+/* a site change returns {sites, bins}: cache, redraw, then refresh in the background */
+function applySites(r){
+  if (D) { D.sites = r.sites || []; if (Array.isArray(r.bins)) D.bins = r.bins; LS.set('wvp_dash', JSON.stringify(D)); if (Array.isArray(r.bins)) LS.set('wvp_bins', JSON.stringify(r.bins)); }
+  if (PAGE === 'config') renderSitesTable();
+  if (PAGE === 'bins' && D) renderBins(D.bins);
+  refresh();
+}
+async function addSiteRow(){
+  const x = { company: $('#st_company').value.trim(), site: $('#st_site').value.trim(), building: $('#st_building').value.trim() };
+  $('#st_msg').innerHTML = '';
+  if (!x.company || !x.site) { $('#st_msg').innerHTML = '<div class="err">Company and site are required.</div>'; return; }
+  const btn = $('#st_add'); btn.disabled = true;
+  try { const r = await call('addSite', PIN, x); $('#st_building').value = ''; $('#st_msg').innerHTML = '<p class="okmsg" style="margin-top:0">Added.</p>'; applySites(r); }
+  catch (e) { pinFail(e); $('#st_msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  btn.disabled = false;
+}
+async function toggleSite(i){
+  const x = SITES()[i]; if (!x) return;
+  setUpd('busy');
+  try { applySites(await call('setSiteActive', PIN, siteKey(x), !x.active)); }
+  catch (e) { pinFail(e); setUpd('bad', e.message); }
+}
+function editSiteForm(i){
+  const x = SITES()[i]; if (!x) return;
+  openModal(`<div style="max-width:560px"><div class="mhd"><h2 style="margin:0">Edit site row</h2><button class="btn sec sm" onclick="closeModal()">Close</button></div>
+    <p class="faint" style="margin-top:0">Bins registered against this site and building move to the new names. A new company applies to every building of the site.</p>
+    <div class="g2"><div class="fld"><label>Company</label><input type="text" id="se_company" list="dl_company" value="${esc(x.company)}"></div>
+      <div class="fld"><label>Site</label><input type="text" id="se_site" list="dl_csite" value="${esc(x.site)}"></div>
+      <div class="fld"><label>Building</label><input type="text" id="se_building" value="${esc(x.building)}"></div></div>
+    <div style="height:14px"></div><div id="se_msg" style="margin-bottom:10px"></div>
+    <button class="btn" id="se_save" onclick="saveSiteEdit(${i})">Save</button> <button class="btn sec" onclick="closeModal()">Cancel</button></div>`);
+}
+async function saveSiteEdit(i){
+  const x = SITES()[i]; if (!x) return;
+  const n = { company: $('#se_company').value.trim(), site: $('#se_site').value.trim(), building: $('#se_building').value.trim() };
+  if (!n.company || !n.site) { $('#se_msg').innerHTML = '<div class="err">Company and site are required.</div>'; return; }
+  const btn = $('#se_save'); btn.disabled = true; $('#se_msg').innerHTML = '';
+  try { const r = await call('editSite', PIN, siteKey(x), n); closeModal(); applySites(r); }
+  catch (e) { pinFail(e); $('#se_msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; btn.disabled = false; }
+}
+/* in-page confirm panel (no browser dialog) */
+function deleteSiteConfirm(i){
+  const x = SITES()[i]; if (!x) return;
+  const used = (D ? D.bins : []).filter(b => lc(b.site) === lc(x.site) && lc(b.building) === lc(x.building)).length;
+  openModal(`<div style="max-width:520px"><h2>Delete this row?</h2>
+    <p class="subtle">${esc(joinDot([x.company, x.site, x.building || 'No building']))}</p>
+    ${used ? `<div class="alert">${used} bin${used === 1 ? ' is' : 's are'} registered against this site and building. Remove or move the bins first.</div><div style="height:12px"></div>` : '<p>The row is removed from the Sites list. Past inspections keep their site and building text.</p>'}
+    <div id="sx_msg" style="margin-bottom:10px"></div>
+    <button class="btn" id="sx_go" style="background:var(--red)" onclick="doDeleteSite(${i})" ${used ? 'disabled' : ''}>Delete</button> <button class="btn sec" onclick="closeModal()">Cancel</button></div>`);
+}
+async function doDeleteSite(i){
+  const x = SITES()[i]; if (!x) return;
+  const btn = $('#sx_go'); btn.disabled = true; $('#sx_msg').innerHTML = '';
+  try { const r = await call('deleteSite', PIN, siteKey(x)); closeModal(); applySites(r); }
+  catch (e) { pinFail(e); $('#sx_msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; btn.disabled = false; }
 }
 async function saveKey(){
   $('#k_msg').innerHTML = '';
@@ -754,28 +941,42 @@ function renderBins(bins){
   bins = bins || [];
   RENDERED_BINS = JSON.stringify(bins);
   const active = bins.filter(b => b.active);
-  const lastSite = LS.get('wvp_last_site') || '', lastBuilding = LS.get('wvp_last_building') || '';
+  const sitesKnown = !!(D && Array.isArray(D.sites));
+  RENDERED_SITES = sitesKnown ? JSON.stringify(SITES()) : null;
+  const noSites = sitesKnown && !SITES().some(x => x.active);
+  const activeSites = uniq(SITES().filter(x => x.active).map(x => x.site));
+  const lastSite0 = LS.get('wvp_last_site') || '';
+  const lastSite = activeSites.includes(lastSite0) ? lastSite0 : (activeSites[0] || '');
+  const lastBuilding = LS.get('wvp_last_building') || '';
   const dl = (id, list) => `<datalist id="${id}">${uniq(list).map(v => `<option value="${esc(v)}"></option>`).join('')}</datalist>`;
   $('#main').innerHTML = `
     <div class="phead noprint"><h1>Bins and QR cards</h1><div class="sub">Register bins by site and building, and print one QR card per bin</div></div>
-    ${dl('dl_site', bins.map(b => b.site))}${dl('dl_building', bins.map(b => b.building))}${dl('dl_floor', bins.map(b => b.floor))}
+    ${dl('dl_floor', bins.map(b => b.floor))}
+    <div class="card noprint">
+      <div class="rowhead"><h2 style="margin:0">Import bins from Excel</h2>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><a href="#" onclick="dlTemplate();return false">Download template</a>
+          <label class="btn sec sm" style="margin:0">Import from Excel<input type="file" id="imp_file" accept=".xlsx,.csv" style="display:none" onchange="importFile(this)"></label></div></div>
+      <p class="faint" style="margin:8px 0 0">Columns: Bin ID, Company, Site, Building, Floor, Location, Stream (header row, any order). Missing companies, sites and buildings are added to Configuration.</p>
+      <div id="imp_out"></div>
+    </div>
     <div class="card noprint">
       <h2>Add a bin</h2>
+      ${!sitesKnown ? '<p class="faint" style="margin-top:0"><span class="spin" style="width:12px;height:12px;border-width:2px"></span> Loading sites...</p>' : noSites ? '<div class="alert" style="margin-bottom:12px">Add a site and building in <a href="#config">Configuration</a> first.</div>' : ''}
       <div class="addgrid">
         <div class="fld"><label>Bin ID (printed on the card)</label><input type="text" id="b_id" placeholder="e.g. HQ-1F-B01"></div>
-        <div class="fld"><label>Site</label><input type="text" id="b_site" list="dl_site" value="${esc(lastSite)}" placeholder="e.g. Head office"></div>
-        <div class="fld"><label>Building</label><input type="text" id="b_building" list="dl_building" value="${esc(lastBuilding)}" placeholder="e.g. Tower A"></div>
+        <div class="fld"><label>Site</label><select id="b_site" onchange="$('#b_building').innerHTML=bldOpts(this.value,'')">${siteOpts(lastSite)}</select></div>
+        <div class="fld"><label>Building</label><select id="b_building">${bldOpts(lastSite, lastBuilding)}</select></div>
         <div class="fld"><label>Floor</label><input type="text" id="b_floor" list="dl_floor" placeholder="e.g. 1st Floor"></div>
         <div class="fld"><label>Location</label><input type="text" id="b_loc" placeholder="e.g. Open office area"></div>
         <div class="fld"><label>Stream</label><select id="b_stream">${streamOpts('')}</select></div>
-        <div class="fld"><button class="btn" id="b_add" onclick="addBin()">Add bin</button></div>
+        <div class="fld"><button class="btn" id="b_add" onclick="addBin()" ${!sitesKnown || noSites ? 'disabled' : ''}>Add bin</button></div>
       </div><div id="b_msg" style="margin-top:10px"></div>
     </div>
     <div class="card noprint">
       <h2>Bins <span class="subtle" style="font-weight:600">(${bins.length})</span></h2>
       <div class="wrap"><table><thead><tr><th>Bin ID</th><th>Site</th><th>Building</th><th>Floor</th><th>Location</th><th>Stream</th><th>Status</th><th></th></tr></thead>
       <tbody>${bins.map(b => `<tr><td><b>${esc(b.id)}</b></td><td>${esc(b.site)}</td><td>${esc(b.building)}</td><td>${esc(b.floor)}</td><td>${esc(b.location)}</td><td>${esc(sname(b.stream))}</td><td>${b.active ? '<span class="pill-on">Active</span>' : '<span class="pill-off">Inactive</span>'}</td>
-        <td style="white-space:nowrap"><a class="btn sec sm" href="${esc(link('bin=' + encodeURIComponent(b.id)))}" target="_blank">Open capture page</a>
+        <td style="white-space:nowrap"><a class="btn sec sm" href="${esc(binLink(b))}" target="_blank">Open capture page</a>
           <button class="btn sec sm" onclick="toggleBin('${esc(b.id)}',${b.active ? 'false' : 'true'})">${b.active ? 'Deactivate' : 'Activate'}</button>
           <button class="btn sec sm" onclick="editBinForm('${esc(b.id)}')">Edit</button>
           <button class="btn sec sm" onclick="deleteBinConfirm('${esc(b.id)}')">Delete</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty">No bins yet. Add the first one above.</td></tr>'}</tbody></table></div>
@@ -785,11 +986,31 @@ function renderBins(bins){
       <p class="faint noprint">Print on A4, cut, stick one card on each bin. Scanning opens the photo page for that bin.</p>
       <div class="qrgrid">${active.map((b, i) => `<div class="qrcard" id="qc${i}"><div class="id">${esc(b.id)}</div><div class="where"><div class="w1">${esc(joinDot([b.site, b.building]))}</div><div class="w2">${esc(joinDot([b.floor, b.location]))}</div></div><div class="q" id="q${i}"></div><span class="stream">${esc(sname(b.stream))}</span><div class="how">Scan · Photo inside bin · Photo of bag · Submit</div><div class="brand"><img class="bw" src="img/wastek.png" alt="WASTEK"><div class="pb">Powered by</div><img class="bf" src="img/farnek.png" alt="Farnek"></div><div class="acts noprint"><button class="btn sec sm" onclick="dlCard(${i}, '${esc(b.id)}')">Download PNG</button><button class="btn sec sm" onclick="printCard(${i})">Print this card</button></div></div>`).join('') || '<p class="empty">No active bins.</p>'}</div>
     </div>`;
-  /* QR codes are drawn synchronously in the same render */
-  active.forEach((b, i) => { try { new QRCode(document.getElementById('q' + i), { text: link('bin=' + encodeURIComponent(b.id)), width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {} });
+  drawQRs(active);
+}
+/* QR codes: drawn at once when the library is loaded, otherwise after it loads (it is not loaded on the capture page) */
+function drawQRs(active){
+  const draw = () => active.forEach((b, i) => { const el = document.getElementById('q' + i); if (!el || el.firstChild) return; try { new QRCode(el, { text: binLink(b), width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {} });
+  if (typeof QRCode !== 'undefined') { draw(); return; }
+  loadLib('qr').then(draw).catch(() => active.forEach((b, i) => { const el = document.getElementById('q' + i); if (el) el.innerHTML = '<span class="faint">QR library did not load. Press Refresh.</span>'; }));
+}
+/* Site options grouped by company (active rows only); keep is a current value shown even when not active or not listed */
+function siteOpts(sel, keep){
+  const rows = SITES().filter(x => x.active || (keep && lc(x.site) === lc(keep)));
+  const byCo = {}; rows.forEach(x => { (byCo[x.company] = byCo[x.company] || []).push(x.site); });
+  let html = Object.keys(byCo).sort().map(co => `<optgroup label="${esc(co)}">${uniq(byCo[co]).map(v => `<option value="${esc(v)}" ${lc(sel) === lc(v) ? 'selected' : ''}>${esc(v)}</option>`).join('')}</optgroup>`).join('');
+  if (keep && !rows.some(x => lc(x.site) === lc(keep))) html = `<option value="${esc(keep)}" selected>${esc(keep)} (not in Configuration)</option>` + html;
+  return html || '<option value="">No sites</option>';
+}
+function bldOpts(site, sel, keep){
+  const rows = SITES().filter(x => lc(x.site) === lc(site) && (x.active || (keep !== undefined && lc(x.building) === lc(keep))));
+  let html = rows.map(x => x.building).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(v => `<option value="${esc(v)}" ${lc(sel) === lc(v) ? 'selected' : ''}>${esc(v || 'No building')}</option>`).join('');
+  if (keep !== undefined && keep !== '' && !rows.some(x => lc(x.building) === lc(keep))) html = `<option value="${esc(keep)}" selected>${esc(keep)} (not in Configuration)</option>` + html;
+  return html || '<option value="">No buildings</option>';
 }
 function cardCanvas(i){
   const card = document.getElementById('qc' + i); const qr = card.querySelector('canvas') || card.querySelector('img');
+  if (!qr) throw new Error('The QR code is still loading. Try again in a moment.');
   const c = document.createElement('canvas'); c.width = 600; c.height = 760; const x = c.getContext('2d');
   x.fillStyle = '#fff'; x.fillRect(0, 0, 600, 760); x.strokeStyle = '#067A48'; x.lineWidth = 8; x.strokeRect(12, 12, 576, 736);
   x.fillStyle = '#1A1A1A'; x.textAlign = 'center'; x.font = 'bold 56px Montserrat, Arial'; x.fillText(card.querySelector('.id').textContent, 300, 110);
@@ -808,7 +1029,7 @@ function cardCanvas(i){
   } catch (e) { x.font = '18px "Open Sans", Arial'; x.fillStyle = '#8A8A8A'; x.fillText('WASTEK · Powered by Farnek', 300, 680); }
   return c;
 }
-function dlCard(i, id){ const a = document.createElement('a'); a.download = 'QR_' + id + '.png'; a.href = cardCanvas(i).toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); }
+function dlCard(i, id){ let c; try { c = cardCanvas(i); } catch (e) { alert(e.message); return; } const a = document.createElement('a'); a.download = 'QR_' + id + '.png'; a.href = c.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); }
 /* print one card: render it to a PNG and print it alone in a new window */
 function printCard(i){
   let url;
@@ -850,12 +1071,15 @@ async function toggleBin(id, active){
 function editBinForm(id){
   const b = currentBins().find(x => x.id === id); if (!b) return;
   const f = (k, label, v, list) => `<div class="fld"><label>${label}</label><input type="text" id="e_${k}" value="${esc(v)}" ${list ? `list="${list}"` : ''}></div>`;
+  const known = SITES().length > 0;
   openModal(`<div style="max-width:560px"><div class="mhd"><h2 style="margin:0">Edit bin ${esc(b.id)}</h2><button class="btn sec sm" onclick="closeModal()">Close</button></div>
     <p class="faint" style="margin-top:0">The Bin ID cannot be changed.</p>
-    <div class="g2">${f('site', 'Site', b.site, 'dl_site')}${f('building', 'Building', b.building, 'dl_building')}${f('floor', 'Floor', b.floor, 'dl_floor')}${f('loc', 'Location', b.location)}
+    ${known ? '' : '<div class="alert" style="margin-bottom:12px">Add a site and building in <a href="#config" onclick="closeModal()">Configuration</a> first.</div>'}
+    <div class="g2"><div class="fld"><label>Site</label><select id="e_site" onchange="$('#e_building').innerHTML=bldOpts(this.value,'')">${siteOpts(b.site, b.site)}</select></div>
+      <div class="fld"><label>Building</label><select id="e_building">${bldOpts(b.site, b.building, b.building)}</select></div>${f('floor', 'Floor', b.floor, 'dl_floor')}${f('loc', 'Location', b.location)}
       <div class="fld"><label>Stream</label><select id="e_stream">${streamOpts(b.stream)}</select></div></div>
     <div style="height:14px"></div><div id="e_msg" style="margin-bottom:10px"></div>
-    <button class="btn" id="e_save" onclick="saveBinEdit('${esc(b.id)}')">Save</button> <button class="btn sec" onclick="closeModal()">Cancel</button></div>`);
+    <button class="btn" id="e_save" onclick="saveBinEdit('${esc(b.id)}')" ${known ? '' : 'disabled'}>Save</button> <button class="btn sec" onclick="closeModal()">Cancel</button></div>`);
 }
 async function saveBinEdit(id){
   const btn = $('#e_save'); btn.disabled = true; $('#e_msg').innerHTML = '';
@@ -879,6 +1103,91 @@ async function doDeleteBin(id){
   const btn = $('#x_go'); btn.disabled = true; $('#x_msg').innerHTML = '';
   try { const bins = await call('deleteBin', PIN, id); closeModal(); applyBins(bins); }
   catch (e) { pinFail(e); $('#x_msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; btn.disabled = false; }
+}
+
+/* ---------- bulk import (CSV natively, XLSX with SheetJS loaded only when needed) ---------- */
+const IMP_COLS = [['id', 'bin id'], ['company', 'company'], ['site', 'site'], ['building', 'building'], ['floor', 'floor'], ['location', 'location'], ['stream', 'stream']];
+const IMP_STREAM = { 'general waste': 'General waste', 'mixed recyclables': 'Mixed recyclables', 'paper and card': 'Paper & card', 'paper & card': 'Paper & card', 'food waste': 'Organic/food', 'organic/food': 'Organic/food', 'glass': 'Glass', 'hazardous': 'Hazardous' };
+let IMP = [];
+function csvField(v){ v = String(v == null ? '' : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+/* template only: header row plus one row of placeholder words */
+function dlTemplate(){
+  const rows = [['Bin ID', 'Company', 'Site', 'Building', 'Floor', 'Location', 'Stream'], ['HQ-1F-B01', 'Company name', 'Site name', 'Building name', '1st Floor', 'Pantry', 'General Waste']];
+  const blob = new Blob([rows.map(r => r.map(csvField).join(',')).join('\r\n') + '\r\n'], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'WASTEK_Vision_bins_template.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function parseCSV(text){
+  text = String(text).replace(/^\uFEFF/, '');
+  const out = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; continue; }
+    if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); out.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); out.push(row); }
+  return out;
+}
+async function importFile(input){
+  const file = input.files && input.files[0]; input.value = ''; if (!file) return;
+  const out = $('#imp_out'); out.innerHTML = '<p class="faint"><span class="spin" style="width:12px;height:12px;border-width:2px"></span> Reading file...</p>';
+  let grid;
+  try {
+    if (/\.xlsx$/i.test(file.name)) {
+      await loadLib('xlsx');
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      grid = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
+    } else if (/\.csv$/i.test(file.name)) grid = parseCSV(await file.text());
+    else throw new Error('Choose an .xlsx or .csv file.');
+  } catch (e) { out.innerHTML = `<div class="err" style="margin-top:10px">Could not read the file: ${esc(e.message)}</div>`; return; }
+  grid = (grid || []).filter(r => r.some(c => String(c).trim() !== ''));
+  if (grid.length < 2) { out.innerHTML = '<div class="err" style="margin-top:10px">The file has no data rows below the header.</div>'; return; }
+  const head = grid[0].map(c => String(c).trim().toLowerCase());
+  const idx = {}; IMP_COLS.forEach(([k, name]) => { idx[k] = head.indexOf(name); });
+  if (idx.id < 0) { out.innerHTML = '<div class="err" style="margin-top:10px">Header row must include Bin ID (and Company, Site, Building, Floor, Location, Stream).</div>'; return; }
+  const existing = {}; (D ? D.bins : currentBins()).forEach(b => { existing[lc(b.id)] = true; });
+  const seen = {}, sitesList = SITES(), fileSites = {}; /* sites created by earlier rows of the same file */
+  IMP = grid.slice(1).map(r => {
+    const g = k => idx[k] < 0 ? '' : String(r[idx[k]] == null ? '' : r[idx[k]]).trim();
+    const row = { id: g('id'), company: g('company'), site: g('site'), building: g('building'), floor: g('floor'), location: g('location'), stream: g('stream') };
+    const st = IMP_STREAM[lc(row.stream)] || (APP.streams.includes(row.stream) ? row.stream : '');
+    const owner = sitesList.find(x => lc(x.site) === lc(row.site)) || fileSites[lc(row.site)];
+    let err = '', info = '';
+    if (!row.id) err = 'Missing Bin ID';
+    else if (!/^[A-Za-z0-9_\-]{2,20}$/.test(row.id)) err = 'Bin ID: 2 to 20 letters, numbers, - or _';
+    else if (seen[lc(row.id)]) err = 'Duplicate ID in file';
+    else if (existing[lc(row.id)]) err = 'Bin ID already exists';
+    else if (!st) err = 'Unknown stream';
+    else if (!row.site) err = 'Missing site';
+    else if (owner && row.company && lc(owner.company) !== lc(row.company)) err = 'Site belongs to ' + owner.company;
+    else if (!owner && !row.company) err = 'Missing company for a new site';
+    if (row.id) seen[lc(row.id)] = true;
+    if (!err && !owner && row.site) fileSites[lc(row.site)] = { site: row.site, company: row.company };
+    if (!err && !sitesList.some(x => lc(x.site) === lc(row.site) && lc(x.building) === lc(row.building))) info = 'New site or building will be added';
+    row.stream = st || row.stream; row.err = err; row.info = info;
+    return row;
+  });
+  const ok = IMP.filter(r => !r.err).length;
+  out.innerHTML = `<div style="height:12px"></div><p style="margin:0 0 8px"><b>${ok}</b> of ${IMP.length} rows ready to import${IMP.length - ok ? ` · <span style="color:var(--red)">${IMP.length - ok} with errors will be skipped</span>` : ''}</p>
+    <div class="wrap" style="max-height:360px;overflow:auto"><table><thead><tr><th>Bin ID</th><th>Company</th><th>Site</th><th>Building</th><th>Floor</th><th>Location</th><th>Stream</th><th>Check</th></tr></thead><tbody>
+    ${IMP.map(r => `<tr><td><b>${esc(r.id)}</b></td><td>${esc(r.company)}</td><td>${esc(r.site)}</td><td>${esc(r.building)}</td><td>${esc(r.floor)}</td><td>${esc(r.location)}</td><td>${esc(sname(r.stream))}</td><td>${r.err ? `<b style="color:var(--red)">${esc(r.err)}</b>` : `<span class="pill-on">OK</span>${r.info ? `<div class="faint">${esc(r.info)}</div>` : ''}`}</td></tr>`).join('')}</tbody></table></div>
+    <div style="height:12px"></div><div id="imp_msg" style="margin-bottom:10px"></div>
+    <button class="btn" id="imp_go" onclick="doImport()" ${ok ? '' : 'disabled'}>Import ${ok} bin${ok === 1 ? '' : 's'}</button> <button class="btn sec" onclick="IMP=[];$('#imp_out').innerHTML=''">Cancel</button>`;
+}
+async function doImport(){
+  const rows = IMP.filter(r => !r.err).map(r => ({ id: r.id, company: r.company, site: r.site, building: r.building, floor: r.floor, location: r.location, stream: r.stream }));
+  if (!rows.length) return;
+  const btn = $('#imp_go'); btn.disabled = true; btn.innerHTML = '<span class="spin" style="border-top-color:#fff;border-color:rgba(255,255,255,.4)"></span> Importing...';
+  try {
+    const r = await call('importBins', PIN, rows);
+    IMP = [];
+    const sk = r.skipped || [];
+    const msg = `<p class="okmsg">Imported ${esc(r.added)} bin${r.added === 1 ? '' : 's'}.${sk.length ? ' Skipped ' + sk.length + ': ' + esc(sk.map(x => (x.id || 'no ID') + ' (' + x.reason + ')').join(', ')) : ''}</p>`;
+    applySites(r);
+    if ($('#imp_out')) $('#imp_out').innerHTML = msg;
+  } catch (e) { pinFail(e); $('#imp_msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; btn.disabled = false; btn.textContent = 'Retry import'; }
 }
 
 /* ================= PAGE: Material library ================= */
@@ -910,9 +1219,10 @@ function libGrid(){
 /* ================= PAGE: How it works ================= */
 function renderHow(){
   const steps = [
+    ['Setup', ['Configuration: add the company, its sites and buildings, then register each bin against a site and building. Print the QR card.']],
     ['Scan', ['The cleaner scans the QR card on the bin. The photo page opens on the phone.', 'No login and no app install.']],
     ['Two photos', ['A top view inside the bin before removal, and a side view of the removed bag.', 'Photos are compressed on the phone to 1024 px before upload.']],
-    ['Storage', ['Photos are saved to the Farnek Sustainability Google Drive folder "WASTEK Vision Pilot/photos". One row per submission is written to the Google Sheet "WASTEK Vision Pilot" (tabs Bins, Submissions, Corrections).', 'Nothing is stored on this website.']],
+    ['Storage', ['Photos are saved to the Farnek Sustainability Google Drive folder "WASTEK Vision Pilot/photos". One row per submission is written to the Google Sheet "WASTEK Vision Pilot" (tabs Sites, Bins, Submissions, Corrections).', 'Nothing is stored on this website.']],
     ['AI assessment', ['When the reviewer presses Analyse pending, each photo pair is sent to Claude (Sonnet by default, Opus optional) with the 52-item material library. Claude returns only the composition (material and share %) and the fill level.', 'The out-of-place rate and the Green, Yellow, Amber or Red band are computed by the WASTEK rules, not by the AI. Rating scales: general waste 10/25/50%, recyclables and food 5/10/20%.']],
     ['Review', ['The reviewer confirms or corrects each result.', 'Corrections are stored, and the last 5 are shown to Claude as examples in the next analyses, so accuracy improves with use.']],
     ['Cost control', ['Every analysis logs input and output tokens, and the dashboard shows the total tokens used.', 'Only one call per submission. Nothing is re-analysed unless the reviewer asks.']]
