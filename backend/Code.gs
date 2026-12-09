@@ -762,7 +762,7 @@ function analyseRow_(s, key) {
     (examples ? 'Reviewer corrections from this site, learn from them:\n' + examples + '\n' : '') +
     'Also estimate the bin fill level in percent from photo 1, and give a confidence (high, medium, low) for the composition.\n' +
     'Reply with JSON only, no prose, exactly: {"materials":[{"material":"name from the list","share_pct":number}],"fill_level_pct":number,"confidence":"high|medium|low","notes":"one short sentence"}. ' +
-    'If the photos are unusable (too dark, blurred, not a bin), reply {"error":"reason"}.';
+    'Score whatever waste items are visible, even if the photo does not show a bin or a bag; in that case say so in notes and set confidence to low. Reply {"error":"reason"} only if the photos are too dark, blurred, or show no waste item at all.';
 
   const model = PropertiesService.getScriptProperties().getProperty('MODEL') || 'claude-sonnet-5-5';
   const body = {
