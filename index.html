@@ -26,8 +26,8 @@
 
   /* ---------- shell ---------- */
   .app { display:flex; min-height:100vh; }
-  aside.side { width:248px; background:#fff; border-right:1px solid var(--line); padding:20px 14px; flex-shrink:0; position:sticky; top:0; height:100vh; overflow:auto; }
-  .logo { font-family:Montserrat, Arial, sans-serif; font-weight:700; font-size:19px; color:var(--ink); padding:2px 10px 4px; letter-spacing:.2px; }
+  aside.side { width:248px; background:#fff; border-right:1px solid var(--line); padding:20px 14px; flex-shrink:0; position:sticky; top:0; height:100vh; overflow:auto; display:flex; flex-direction:column; }
+  .logo { display:flex; align-items:baseline; gap:6px; padding:2px 10px 4px; } .logo-wm { height:22px; width:auto; display:block; align-self:center; } .logo-v { font-family:Montserrat, Arial, sans-serif; font-weight:700; font-size:17px; color:var(--deep); } .farnek-mark { height:14px; width:auto; opacity:.9; } .side .farnek-mark { margin:auto 10px 4px; display:block; } .qrcard .brand { display:flex; justify-content:center; align-items:center; gap:10px; margin-top:8px; } .qrcard .brand img { height:14px; }
   .logo span { color:var(--green); }
   .logo-sub { font-size:12px; color:var(--subtle); padding:0 10px 16px; border-bottom:1px solid var(--line); margin-bottom:12px; }
   .side nav { display:flex; flex-direction:column; gap:2px; }
@@ -202,7 +202,7 @@
   @media (max-width:760px) {
     .app { flex-direction:column; }
     aside.side { width:auto; height:auto; position:sticky; top:0; z-index:30; border-right:0; border-bottom:1px solid var(--line); padding:10px 12px 0; display:block; }
-    .logo { font-size:17px; padding:0 4px; } .logo-sub { display:none; }
+    .logo { padding:0 4px; } .logo-wm { height:18px; } .logo-sub, .side .farnek-mark { display:none; }
     .side nav { flex-direction:row; overflow-x:auto; gap:4px; padding:8px 0 8px; -webkit-overflow-scrolling:touch; }
     .side nav a { white-space:nowrap; padding:8px 12px; font-size:13px; }
     .side nav a svg { display:none; }
@@ -281,7 +281,8 @@ const ICON = {
   how: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg>',
   cam: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>'
 };
-const LOGO = '<div class="logo">WASTEK <span>Vision</span></div>';
+const LOGO = '<div class="logo"><img src="img/wastek.png" alt="WASTEK" class="logo-wm"><span class="logo-v">Vision</span></div>';
+const FARNEK = '<img src="img/farnek.png" alt="Farnek" class="farnek-mark">';
 
 /* ---------- image compression ---------- */
 function compress(file, maxSide, quality){
@@ -371,7 +372,7 @@ function shell(){
     $('#root').innerHTML = `<div class="app">
       <aside class="side">${LOGO}<div class="logo-sub">du Telecom · photo inspection pilot</div>
         <nav>${PAGES.map(([k, t]) => `<a href="#${k}" data-p="${k}">${ICON[k]}<span>${t}</span></a>`).join('')}</nav>
-      </aside>
+      <div style="flex:1"></div><div class="faint" style="padding:0 10px 2px;font-size:11px">Powered by</div>${FARNEK}</aside>
       <main id="main"></main></div>`;
   }
   [...document.querySelectorAll('.side nav a')].forEach(a => a.classList.toggle('on', a.dataset.p === PAGE));
@@ -650,7 +651,7 @@ function renderBins(bins){
     <div class="card" id="qrsec">
       <div class="noprint rowhead"><h2 style="margin:0">QR cards <span class="subtle" style="font-weight:600">(${active.length} active bins)</span></h2><button class="btn sm" onclick="window.print()" ${active.length ? '' : 'disabled'}>Print all cards</button></div>
       <p class="faint noprint">Print on A4, cut, stick one card on each bin. Scanning opens the photo page for that bin.</p>
-      <div class="qrgrid">${active.map((b, i) => `<div class="qrcard" id="qc${i}"><div class="id">${esc(b.id)}</div><div class="where">${esc(b.floor)} · ${esc(b.location)}</div><div class="q" id="q${i}"></div><span class="stream">${esc(sname(b.stream))}</span><div class="how">Scan · Photo inside bin · Photo of bag · Submit</div><div class="acts noprint"><button class="btn sec sm" onclick="dlCard(${i}, '${esc(b.id)}')">Download PNG</button><button class="btn sec sm" onclick="printCard(${i})">Print this card</button></div></div>`).join('') || '<p class="empty">No active bins.</p>'}</div>
+      <div class="qrgrid">${active.map((b, i) => `<div class="qrcard" id="qc${i}"><div class="id">${esc(b.id)}</div><div class="where">${esc(b.floor)} · ${esc(b.location)}</div><div class="q" id="q${i}"></div><span class="stream">${esc(sname(b.stream))}</span><div class="how">Scan · Photo inside bin · Photo of bag · Submit</div><div class="brand"><img src="img/wastek.png" alt="WASTEK"><img src="img/farnek.png" alt="Farnek"></div><div class="acts noprint"><button class="btn sec sm" onclick="dlCard(${i}, '${esc(b.id)}')">Download PNG</button><button class="btn sec sm" onclick="printCard(${i})">Print this card</button></div></div>`).join('') || '<p class="empty">No active bins.</p>'}</div>
     </div>`;
   active.forEach((b, i) => { try { new QRCode(document.getElementById('q' + i), { text: link('bin=' + encodeURIComponent(b.id)), width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {} });
 }
@@ -663,7 +664,7 @@ function cardCanvas(i){
   x.drawImage(qr, 150, 190, 300, 300);
   x.fillStyle = '#067A48'; x.font = 'bold 26px Montserrat, Arial'; x.fillText(card.querySelector('.stream').textContent, 300, 560);
   x.fillStyle = '#333333'; x.font = '20px "Open Sans", Arial'; x.fillText('Scan  ·  Photo inside bin  ·  Photo of bag  ·  Submit', 300, 640);
-  x.font = '18px "Open Sans", Arial'; x.fillStyle = '#8A8A8A'; x.fillText('WASTEK Vision · du Telecom pilot', 300, 700);
+  const lw = card.querySelectorAll('.brand img'); try { if (lw[0] && lw[0].complete && lw[0].naturalWidth) x.drawImage(lw[0], 170, 672, 120, 120 * lw[0].naturalHeight / lw[0].naturalWidth); if (lw[1] && lw[1].complete && lw[1].naturalWidth) x.drawImage(lw[1], 320, 677, 110, 110 * lw[1].naturalHeight / lw[1].naturalWidth); } catch (e) { x.font = '18px "Open Sans", Arial'; x.fillStyle = '#8A8A8A'; x.fillText('WASTEK Vision · Farnek', 300, 700); }
   return c;
 }
 function dlCard(i, id){ const a = document.createElement('a'); a.download = 'QR_' + id + '.png'; a.href = cardCanvas(i).toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); }
