@@ -198,7 +198,7 @@ class Api {
       case "deleteBin": return await this.deleteBin(p.pin, p.id);
       case "setPin": return await this.setPin(p.pin, p.newPin);
       case "image": await this.checkPin_(p.pin); return await this.getImage(p.id);
-      case "analyse": return await this.analysePending(p.pin, p.model, p.retryErrors === true);
+      case "analyse": return await this.analysePending(p.pin, p.model, p.retryErrors === true, Array.isArray(p.ids) ? p.ids : undefined);
       case "setKey": return await this.setKey(p.pin, p.key, p.model);
       case "review": return await this.reviewSubmission(p.pin, p.id, p.status, p.reason, p.note, p.materials);
       case "deleteSubmission": return await this.deleteSubmission(p.pin, p.id);
@@ -633,19 +633,29 @@ class Api {
   /* ---------- AI scoring (needs ANTHROPIC_API_KEY in the config table) ---------- */
 
   /** Called from the dashboard button. Scores up to CFG.MAX_ANALYSE_PER_RUN pending rows, oldest first. */
-  async analysePending(pin: Any, model: Any, retryErrors = false) {
+  async analysePending(pin: Any, model: Any, retryErrors = false, ids?: string[]) {
     await this.checkPin_(pin);
     if (model) await this.setConf_("MODEL", String(model).trim());
-    return await this.analysePendingInternal_(retryErrors);
+    return await this.analysePendingInternal_(retryErrors, ids);
   }
 
-  async analysePendingInternal_(retryErrors = false) {
+  /** When ids is given (max 10), analyses exactly those submissions in any status and ignores MAX_ANALYSE_PER_RUN. */
+  async analysePendingInternal_(retryErrors = false, ids?: string[]) {
     const key = await this.getConf_("ANTHROPIC_API_KEY");
     if (!key) return { done: 0, remaining: 0, errors: ["No ANTHROPIC_API_KEY set. Add it with Connect Claude on the Configuration page."] };
-    const subs = await this.getSubmissions_((q) => retryErrors ? q.in("ai_status", ["Pending", "Error"]) : q.eq("ai_status", "Pending"), true); // oldest first
+    let idList: string[] | null = null;
+    if (ids !== undefined) {
+      idList = Array.from(new Set(ids.map((x) => String(x).trim()).filter(Boolean)));
+      if (!idList.length) return { done: 0, remaining: 0, errors: ["No submissions selected."] };
+      if (idList.length > 10) return { done: 0, remaining: 0, errors: ["Select at most 10 submissions at a time."] };
+    }
+    const subs = idList
+      ? await this.getSubmissions_((q) => q.in("id", idList), true)
+      : await this.getSubmissions_((q) => retryErrors ? q.in("ai_status", ["Pending", "Error"]) : q.eq("ai_status", "Pending"), true); // oldest first
+    const limit = idList ? subs.length : CFG.MAX_ANALYSE_PER_RUN;
     const errors: string[] = [];
     let done = 0;
-    for (let i = 0; i < subs.length && i < CFG.MAX_ANALYSE_PER_RUN; i++) {
+    for (let i = 0; i < subs.length && i < limit; i++) {
       try {
         await this.analyseRow_(subs[i], key);
         done++;

@@ -243,7 +243,7 @@
 <div class="upd" id="upd"></div>
 
 <script>
-  const API_URL = 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/api';
+  const API_URL = 'https://ahmqlrisaxlnybgxfdbx.supabase.co/functions/v1/api';
   const h = location.hash || '';
   /* capture link: #bin=ID&s=site&b=building&f=floor&l=location&st=stream code (older links carry only #bin=ID) */
   const HP = new URLSearchParams(h.startsWith('#bin=') ? h.slice(1) : '');
@@ -278,7 +278,7 @@ const call = (fn, ...a) => ({
   deleteBin: () => api('deleteBin', { pin: a[0], id: a[1] }),
   setPin: () => api('setPin', { pin: a[0], newPin: a[1] }),
   getImage: () => api('image', { pin: PIN, id: a[0] }),
-  analysePending: () => api('analyse', { pin: a[0], model: a[1], retryErrors: a[2] === true }),
+  analysePending: () => api('analyse', { pin: a[0], model: a[1], retryErrors: a[2] === true, ids: a[3] }),
   setKey: () => api('setKey', { pin: a[0], key: a[1], model: a[2] }),
   review: () => api('review', { pin: a[0], id: a[1], status: a[2], reason: a[3], note: a[4], materials: a[5] }),
   addSite: () => api('addSite', { pin: a[0], site: a[1] }),
@@ -409,7 +409,7 @@ function captureForm(bin){
     <div class="cstep">
       <div class="sh"><div class="sn">3</div><div><div class="st">A few details</div><div class="sd">Optional, skip if you are busy</div></div></div>
       <label style="margin-top:0">How full was the bin?</label>
-      <div class="chips" id="fill">${['Empty','1/4','1/2','3/4','Full','Overflowing'].map(f => `<span class="chip" onclick="chip(this)">${f}</span>`).join('')}</div>
+      <div class="chips" id="fill">${['Empty','Quarter','Half','Three quarters','Full','Overflowing'].map(f => `<span class="chip" onclick="chip(this)">${f}</span>`).join('')}</div>
       <label>Your name</label><input type="text" id="cleaner" value="${esc(cleaner)}" placeholder="Name">
       <label>Note</label><input type="text" id="note" placeholder="Anything unusual?">
     </div>
@@ -417,6 +417,14 @@ function captureForm(bin){
     <button class="btn" id="submit" disabled onclick="submit()">Submit</button>
     <p class="faint" style="text-align:center;margin-top:10px">Take both photos to enable Submit</p>`;
   window.BIN = bin; window.PHOTOS = {}; window.UP = {};
+}
+/* fill level is stored as a word; old fractions or date-like values show as n/a */
+const FILL_WORDS = ['Empty', 'Quarter', 'Half', 'Three quarters', 'Full', 'Overflowing'];
+function fillLabel(v){
+  const t = String(v === null || v === undefined ? '' : v).trim(); if (!t) return '';
+  if (FILL_WORDS.includes(t)) return t;
+  if (/^\d+\s*\/\s*\d+/.test(t) || /\d{1,4}[-\/.]\d{1,2}[-\/.]\d{1,4}/.test(t) || /^\d{4}-\d{2}-\d{2}T/.test(t) || /^[A-Za-z]{3}\s+\d{1,2}/.test(t) || /^\d{1,2}\s+[A-Za-z]{3}/.test(t)) return 'n/a';
+  return t;
 }
 function chip(el){ [...el.parentNode.children].forEach(c => c.classList.remove('on')); el.classList.add('on'); }
 async function pick(input, n){
@@ -735,16 +743,19 @@ function trendChart(streams){
 }
 
 /* ================= PAGE: Inspection Queue ================= */
+const SEL = new Set();
 function renderQueue(){
   const rows = filtered(false).slice(0, 300);
+  const have = new Set(D.submissions.map(s => s.id)); [...SEL].forEach(id => { if (!have.has(id)) SEL.delete(id); });
   $('#main').innerHTML = `${filterBar()}
     <div class="phead"><h1>Inspection Queue</h1><div class="sub">Every submission with its photos and AI result. Open one to confirm or correct it.</div></div>
     ${aiBar()}
-    <div class="card"><div class="wrap"><table><thead><tr><th>Photos</th><th>Time</th><th>Bin</th><th>Stream</th><th>Fill</th><th>Out-of-place</th><th>Band</th><th>Top materials</th><th>Status</th><th>Review</th><th></th></tr></thead><tbody>
-      ${rows.map(s => { const b = s.aiStatus === 'Done' ? band(s.contamination, s.stream) : 'PENDING'; return `<tr class="click" onclick="detail('${esc(s.id)}')"><td style="white-space:nowrap"><img class="thumb" loading="lazy" data-id="${esc(s.photo1)}" data-url="${esc(s.photo1Url || '')}" alt=""><img class="thumb" loading="lazy" data-id="${esc(s.photo2)}" data-url="${esc(s.photo2Url || '')}" alt=""></td>
-        <td style="white-space:nowrap">${esc(fmtTime(s.time))}</td><td><b>${esc(s.binId)}</b><div class="faint">${esc(joinDot([subSite(s), subBuilding(s), s.floor]))}</div></td><td>${esc(sname(s.stream))}</td><td>${esc(s.fill)}</td>
+    <div class="card"><div class="wrap"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px"><button class="btn sm" id="selGo" onclick="analyseSelected()" ${SEL.size ? '' : 'disabled'}>Analyse selected (${SEL.size})</button><button class="btn sec sm" onclick="clearSel()">Clear selection</button></div>
+    <table><thead><tr><th style="width:32px"><input type="checkbox" id="selAll" onclick="event.stopPropagation()" onchange="selAll(this.checked)" ${rows.length && rows.every(s => SEL.has(s.id)) ? 'checked' : ''}></th><th>Photos</th><th>Time</th><th>Bin</th><th>Stream</th><th>Fill</th><th>Out-of-place</th><th>Band</th><th>Top materials</th><th>Status</th><th>Review</th><th></th></tr></thead><tbody>
+      ${rows.map(s => { const b = s.aiStatus === 'Done' ? band(s.contamination, s.stream) : 'PENDING'; return `<tr class="click" onclick="detail('${esc(s.id)}')"><td onclick="event.stopPropagation()"><input type="checkbox" class="selrow" data-id="${esc(s.id)}" ${SEL.has(s.id) ? 'checked' : ''} onclick="event.stopPropagation()" onchange="selRow(this.dataset.id, this.checked)"></td><td style="white-space:nowrap"><img class="thumb" loading="lazy" data-id="${esc(s.photo1)}" data-url="${esc(s.photo1Url || '')}" alt=""><img class="thumb" loading="lazy" data-id="${esc(s.photo2)}" data-url="${esc(s.photo2Url || '')}" alt=""></td>
+        <td style="white-space:nowrap">${esc(fmtTime(s.time))}</td><td><b>${esc(s.binId)}</b><div class="faint">${esc(joinDot([subSite(s), subBuilding(s), s.floor]))}</div></td><td>${esc(sname(s.stream))}</td><td>${esc(fillLabel(s.fill))}</td>
         <td>${s.aiStatus === 'Done' ? pct(s.contamination) : ''}</td><td>${bandPill(b)}</td>
-        <td class="subtle">${esc((s.materials || []).slice(0, 3).map(x => x.material + ' ' + x.share_pct + '%').join(', '))}</td><td>${esc(s.aiStatus)}</td><td>${s.reviewStatus ? bandPill(s.reviewStatus === 'Confirmed' ? 'GREEN' : 'AMBER', s.reviewStatus) : ''}</td><td><a href="#" style="color:#C8382E;font-size:13px" onclick="event.stopPropagation();event.preventDefault();askDeleteSub('${esc(s.id)}')">Delete</a></td></tr>`; }).join('') || '<tr><td colspan="11" class="empty">No inspections yet</td></tr>'}
+        <td class="subtle">${esc((s.materials || []).slice(0, 3).map(x => x.material + ' ' + x.share_pct + '%').join(', '))}</td><td>${esc(s.aiStatus)}</td><td>${s.reviewStatus ? bandPill(s.reviewStatus === 'Confirmed' ? 'GREEN' : 'AMBER', s.reviewStatus) : ''}</td><td style="white-space:nowrap"><a href="#" style="color:var(--deep);font-size:13px;margin-right:10px" onclick="event.stopPropagation();event.preventDefault();analyseIds(['${esc(s.id)}'])">Analyse</a><a href="#" style="color:#C8382E;font-size:13px" onclick="event.stopPropagation();event.preventDefault();askDeleteSub('${esc(s.id)}')">Delete</a></td></tr>`; }).join('') || '<tr><td colspan="12" class="empty">No inspections yet</td></tr>'}
     </tbody></table></div></div>`;
   /* signed URLs come with the dashboard; the image action is only a fallback (first 40 rows) when a URL is missing or expired */
   [...document.querySelectorAll('#main .thumb')].forEach((img, i) => setPhoto(img, img.dataset.id, img.dataset.url, i < 40));
@@ -759,7 +770,7 @@ async function detail(id){
   const s = D.submissions.find(x => x.id === id); if (!s) return;
   const b = s.aiStatus === 'Done' ? band(s.contamination, s.stream) : 'PENDING';
   openModal(`<div class="mhd"><div><h2 style="margin:0">${esc(s.binId)} · ${esc(fmtTime(s.time))}</h2>
-      <div class="subtle" style="margin-top:4px">${esc(joinDot([subSite(s), subBuilding(s), s.floor, s.location, sname(s.stream)]))}${s.cleaner ? ' · ' + esc(s.cleaner) : ''}${s.fill ? ' · fill ' + esc(s.fill) : ''}</div></div>
+      <div class="subtle" style="margin-top:4px">${esc(joinDot([subSite(s), subBuilding(s), s.floor, s.location, sname(s.stream)]))}${s.cleaner ? ' · ' + esc(s.cleaner) : ''}${s.fill ? ' · fill ' + esc(fillLabel(s.fill)) : ''}</div></div>
       <button class="btn sec sm" onclick="closeModal()">Close</button></div>
     ${s.note ? `<p><b>Note:</b> ${esc(s.note)}</p>` : '<div style="height:12px"></div>'}
     <div class="g2"><div><h3>1 · Top view</h3><img class="ph" id="d1" alt=""></div><div><h3>2 · Side view</h3><img class="ph" id="d2" alt=""></div></div>
@@ -770,7 +781,7 @@ async function detail(id){
       ${s.aiNotes ? `<p class="subtle">${esc(s.aiNotes)}</p>` : ''}
       <div class="revbox">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h3 style="margin:0">Reviewer check ${s.reviewStatus ? bandPill(s.reviewStatus === 'Confirmed' ? 'GREEN' : 'AMBER', s.reviewStatus) : ''}</h3>
-          <div style="display:flex;gap:8px"><button class="btn sm" onclick="review('${esc(s.id)}','confirmed')">Confirm AI result</button><button class="btn sec sm" onclick="$('#corr').style.display='block'">Correct</button></div></div>
+          <div style="display:flex;gap:8px"><button class="btn sm" onclick="review('${esc(s.id)}','confirmed')">Confirm AI result</button><button class="btn sec sm" onclick="$('#corr').style.display='block'">Correct</button><button class="btn sec sm" onclick="analyseIds(['${esc(s.id)}'])">Re-analyse</button></div></div>
         <div id="corr" style="display:none;margin-top:6px">
           <label>Reason</label><select id="r_reason"><option>over-estimated</option><option>under-estimated</option><option>wrong material</option><option>wrong stream</option><option>liner counted</option><option>photo quality</option></select>
           <label>Corrected composition, one per line: material = share % (use library names)</label>
@@ -778,7 +789,7 @@ async function detail(id){
           <label>Note (optional)</label><input type="text" id="r_note">
           <div style="height:10px"></div><div id="r_msg"></div><button class="btn sm" onclick="review('${esc(s.id)}','corrected')">Save correction</button>
         </div>
-      </div>` : `<p class="subtle">AI status: ${esc(s.aiStatus)}${s.aiNotes ? ' · ' + esc(s.aiNotes) : ''}</p>`}
+      </div>` : `<p class="subtle">AI status: ${esc(s.aiStatus)}${s.aiNotes ? ' · ' + esc(s.aiNotes) : ''}</p><div style="display:flex;gap:8px"><button class="btn sec sm" onclick="analyseIds(['${esc(s.id)}'])">Re-analyse</button></div>`}
     <div id="delBox" style="margin-top:16px;padding-top:12px;border-top:1px solid #E6E6E6"><button class="btn sec sm" style="color:#C8382E" onclick="askDeleteSub('${esc(s.id)}')">Delete this inspection</button></div>`);
   setPhoto($('#d1'), s.photo1, s.photo1Url); setPhoto($('#d2'), s.photo2, s.photo2Url);
 }
@@ -832,6 +843,29 @@ async function analyse(retry){
     $('#aiMsg').innerHTML = AIMSG;
     renderAdmin(true);
   } catch (e) { $('#aiMsg').innerHTML = `<div class="err">${esc(e.message)}</div>`; b.disabled = false; b.textContent = 'Analyse pending'; }
+}
+
+/* analyse chosen submissions (any status, re-scores them); max 10 per call */
+function selRow(id, on){ if (on) SEL.add(id); else SEL.delete(id); const b = $('#selGo'); if (b) { b.disabled = !SEL.size; b.textContent = 'Analyse selected (' + SEL.size + ')'; } const a = $('#selAll'); if (a) { const rs = [...document.querySelectorAll('#main .selrow')]; a.checked = rs.length > 0 && rs.every(c => c.checked); } }
+function selAll(on){ document.querySelectorAll('#main .selrow').forEach(c => { c.checked = on; if (on) SEL.add(c.dataset.id); else SEL.delete(c.dataset.id); }); const b = $('#selGo'); if (b) { b.disabled = !SEL.size; b.textContent = 'Analyse selected (' + SEL.size + ')'; } }
+function clearSel(){ SEL.clear(); document.querySelectorAll('#main .selrow, #selAll').forEach(c => { c.checked = false; }); const b = $('#selGo'); if (b) { b.disabled = true; b.textContent = 'Analyse selected (0)'; } }
+function analyseSelected(){ analyseIds([...SEL]); }
+async function analyseIds(ids){
+  if (!ids || !ids.length) return;
+  const g = $('#selGo'); if (g) { g.disabled = true; g.textContent = 'Scoring...'; }
+  const a = $('#anl'); if (a) a.disabled = true;
+  const e2 = $('#anlErr'); if (e2) e2.disabled = true;
+  if ($('#aiMsg')) $('#aiMsg').innerHTML = '<p class="subtle">Scoring...</p>';
+  try {
+    const r = await call('analysePending', PIN, '', false, ids);
+    AIMSG = `<p class="okmsg">Scored ${esc(r.done)}. Remaining ${esc(r.remaining)}.${r.errors && r.errors.length ? ' Errors: ' + esc(r.errors.join(' | ')) : ''}</p>`;
+    SEL.clear(); closeModal();
+    renderAdmin(true);
+  } catch (e) {
+    if ($('#aiMsg')) $('#aiMsg').innerHTML = `<div class="err">${esc(e.message)}</div>`; else alert(e.message);
+    if (g) { g.disabled = !SEL.size; g.textContent = 'Analyse selected (' + SEL.size + ')'; }
+    if (a) a.disabled = false; if (e2) e2.disabled = false;
+  }
 }
 
 /* ================= PAGE: Configuration ================= */
