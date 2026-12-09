@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WASTEK Vision Pilot</title>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --ink:#1A1A1A; --mute:#666; --faint:#8A8A8A; --line:#E5E5E5; --bg:#F5F6F7; --card:#fff;
+          --green:#09B96E; --dgreen:#067A48; --lgreen:#E1F8EB; --yellow:#F2CC4D; --amber:#FF812D; --red:#C8382E; --blue:#1E88E5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Open Sans', Arial, sans-serif; background:var(--bg); color:var(--ink); font-size:14px; }
+  h1,h2,h3,.mont { font-family:Montserrat, Arial, sans-serif; }
+  h1 { font-size:22px; margin:0; } h2 { font-size:16px; margin:0 0 10px; } h3 { font-size:13px; margin:0 0 8px; font-weight:700; }
+  .mute { color:var(--mute); } .faint { color:var(--faint); font-size:12px; }
+  /* layout */
+  .app { display:flex; min-height:100vh; }
+  aside.side { width:232px; background:#fff; border-right:1px solid var(--line); padding:16px 12px; flex-shrink:0; }
+  .brand { display:flex; align-items:center; gap:10px; padding:6px 8px 16px; border-bottom:1px solid var(--line); margin-bottom:10px; }
+  .brand .mark { width:34px; height:34px; border-radius:9px; background:var(--green); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; font-family:Montserrat; }
+  .brand .t { font-family:Montserrat; font-weight:700; font-size:15px; } .brand .s { font-size:11px; color:var(--mute); }
+  .side .grp { font-size:11px; letter-spacing:1px; color:var(--dgreen); font-weight:700; padding:10px 10px 4px; display:flex; align-items:center; gap:8px; }
+  .side a { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; color:var(--ink); text-decoration:none; font-size:14px; cursor:pointer; }
+  .side a.on { background:var(--lgreen); color:var(--dgreen); font-weight:700; border-left:3px solid var(--green); }
+  .side a .ic { width:18px; text-align:center; color:var(--mute); } .side a.on .ic { color:var(--dgreen); }
+  main { flex:1; padding:18px 22px; min-width:0; }
+  .top { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .fld label { display:block; font-size:12px; color:var(--mute); margin-bottom:4px; }
+  select, input[type=text], input[type=password] { padding:9px 12px; border:1px solid #CFD4D9; border-radius:8px; font-size:14px; background:#fff; font-family:inherit; min-width:150px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:14px; }
+  .cards3 { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:14px; margin-bottom:14px; }
+  .sc { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px 18px; }
+  .sc .hd { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .sc .hd h2 { margin:0; font-size:18px; }
+  .band { display:inline-block; padding:3px 10px; border-radius:6px; font-size:11px; font-weight:700; letter-spacing:.5px; }
+  .GREEN { background:var(--lgreen); color:var(--dgreen); } .YELLOW { background:#FFF6DA; color:#8A6A00; } .AMBER { background:#FFE8D6; color:#B4500C; } .RED { background:#FBE3E1; color:var(--red); } .PENDING { background:#EEF0F2; color:#555; } .NA { background:#EEF0F2; color:#888; }
+  .kp { display:grid; grid-template-columns:1fr 1fr; gap:10px; border-bottom:1px solid var(--line); padding-bottom:10px; margin-bottom:10px; }
+  .kp .l { font-size:12px; color:var(--mute); } .kp .v { font-family:Montserrat; font-size:30px; font-weight:700; line-height:1.1; }
+  .kp .v.GREEN { color:var(--green); background:none; } .kp .v.YELLOW { color:#C9A227; background:none; } .kp .v.AMBER { color:var(--amber); background:none; } .kp .v.RED { color:var(--red); background:none; } .kp .v.NA { color:#999; background:none; }
+  .bar { display:flex; height:22px; border-radius:5px; overflow:hidden; background:#EEF0F2; margin:6px 0 10px; }
+  .bar span { height:100%; display:block; min-width:1px; }
+  .bar span.oop { background-image:repeating-linear-gradient(135deg, rgba(255,255,255,.45) 0 3px, transparent 3px 7px); }
+  .leg { display:grid; grid-template-columns:1fr 1fr; gap:4px 14px; font-size:12px; }
+  .leg div { display:flex; align-items:center; gap:7px; } .leg i { width:10px; height:10px; border-radius:50%; display:inline-block; } .leg b { margin-left:auto; font-weight:600; }
+  .note { font-size:11px; color:var(--mute); margin:8px 0; display:flex; align-items:center; gap:6px; }
+  .hatch { width:14px; height:10px; border:1px solid #c33; background-image:repeating-linear-gradient(135deg, #c33 0 2px, transparent 2px 5px); display:inline-block; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { text-align:left; font-size:11px; color:var(--mute); font-weight:600; padding:7px 6px; border-bottom:1px solid var(--line); text-transform:none; }
+  td { padding:8px 6px; border-bottom:1px solid #F0F0F0; vertical-align:middle; }
+  tr.click { cursor:pointer; } tr.click:hover { background:#F7FAF8; }
+  .up { color:var(--red); } .down { color:var(--green); } .flat { color:#999; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; background:var(--green); color:#fff; border:0; border-radius:9px; padding:10px 16px; font-size:14px; font-weight:700; cursor:pointer; font-family:inherit; text-decoration:none; }
+  .btn:disabled { background:#B9C6C0; cursor:not-allowed; } .btn.sec { background:#fff; color:var(--ink); border:1px solid #CFD4D9; } .btn.sm { padding:7px 12px; font-size:13px; }
+  .thumb { width:44px; height:44px; object-fit:cover; border-radius:6px; background:#EEF0F2; display:inline-block; margin-right:3px; }
+  .wrap { overflow-x:auto; }
+  .alert { background:#FFF6DA; border:1px solid #F2CC4D; border-radius:9px; padding:10px 12px; font-size:13px; }
+  .err { background:#FBE3E1; border:1px solid #F3B7B2; color:#8E1E16; border-radius:9px; padding:10px 12px; font-size:13px; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:flex-start; justify-content:center; padding:16px; overflow:auto; z-index:50; }
+  .modal.on { display:flex; } .modal .box { background:#fff; border-radius:12px; padding:18px; max-width:960px; width:100%; }
+  .modal img { width:100%; border-radius:8px; background:#EEF0F2; }
+  .g2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  canvas { max-height:280px; }
+  .spin { width:20px; height:20px; border:3px solid #cfe7da; border-top-color:var(--green); border-radius:50%; animation:sp 1s linear infinite; display:inline-block; vertical-align:middle; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  /* QR */
+  .qrgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:14px; }
+  .qrcard { border:2px solid var(--dgreen); border-radius:12px; padding:12px; text-align:center; background:#fff; page-break-inside:avoid; }
+  .qrcard .q { display:flex; justify-content:center; margin:6px 0; } .qrcard .id { font-family:Montserrat; font-size:22px; font-weight:700; } .qrcard .where { font-size:12px; color:var(--mute); }
+  .qrcard .how { font-size:11px; color:var(--mute); margin-top:6px; }
+  .stream { display:inline-block; font-size:11px; padding:3px 9px; border-radius:999px; background:var(--dgreen); color:#fff; }
+  /* capture (phone) */
+  .cap { max-width:560px; margin:0 auto; padding:14px; }
+  .caphd { background:var(--dgreen); color:#fff; padding:14px 16px; display:flex; align-items:center; gap:10px; }
+  .bin { background:var(--lgreen); border:1px solid #BFE9D3; border-radius:12px; padding:12px 14px; }
+  .bin .id { font-family:Montserrat; font-size:26px; font-weight:800; } .bin .where { color:var(--mute); }
+  .shot { border:2px dashed #B9C6C0; border-radius:14px; padding:12px; text-align:center; background:#FAFCFB; position:relative; min-height:150px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; }
+  .shot.ok { border-style:solid; border-color:var(--green); } .shot img { max-width:100%; max-height:220px; border-radius:10px; }
+  .shot .num { position:absolute; top:8px; left:10px; background:var(--dgreen); color:#fff; font-weight:700; border-radius:8px; padding:2px 8px; font-size:13px; }
+  .shot input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; } .shot .hint { font-size:13px; color:var(--mute); }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; } .chip { padding:9px 12px; border:1px solid #CFD4D9; border-radius:999px; background:#fff; font-size:14px; cursor:pointer; }
+  .chip.on { background:var(--dgreen); color:#fff; border-color:var(--dgreen); }
+  .cap label { display:block; font-size:13px; color:var(--mute); margin:10px 0 4px; } .cap input[type=text] { width:100%; font-size:16px; padding:12px; }
+  .cap .btn { width:100%; padding:14px; font-size:16px; }
+  .ok-screen { text-align:center; padding:30px 10px; } .ok-screen .big { font-size:54px; color:var(--green); }
+  @media print { aside.side, .noprint { display:none !important; } body { background:#fff; } main { padding:0; } .card { border:0; padding:0; } #main > .card:not(#qrsec) { display:none !important; } }
+  @media (max-width:800px) { .app { flex-direction:column; } aside.side { width:auto; border-right:0; border-bottom:1px solid var(--line); padding:8px; } .side nav { display:flex; flex-wrap:wrap; gap:4px; } .side .grp { display:none; } .brand { margin-bottom:6px; padding-bottom:8px; } main { padding:12px; } .g2 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="box" id="modalBox"></div></div>
+
+<script>
+  const API_URL = 'https://script.google.com/macros/s/AKfycbxWlinUJ6V8Kea-myX2nghrJuB2vbEAbrx9SXQU5UXJ0XXDgeXBlLPFWUzcCOn_9hIs/exec';
+  const h = location.hash || '';
+  const APP = {
+    view: h.startsWith('#bin=') ? 'capture' : (h === '#bins' ? 'qr' : 'home'),
+    binId: h.startsWith('#bin=') ? decodeURIComponent(h.slice(5)) : '',
+    url: location.origin + location.pathname,
+    streams: ['General waste', 'Mixed recyclables', 'Paper & card', 'Organic/food', 'Glass', 'Hazardous']
+  };
+</script>
+<script>
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(action, payload){
+  let r;
+  try { r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action }, payload || {})) }); }
+  catch (e) { throw new Error('No connection to the server. Check internet and try again.'); }
+  let j; try { j = await r.json(); } catch (e) { throw new Error('Server returned an unexpected reply (' + r.status + ')'); }
+  if (!j.ok) throw new Error(j.error || 'Request failed');
+  return j.data;
+}
+const call = (fn, ...a) => ({
+  getBin: () => api('getBin', { id: a[0] }),
+  submitCapture: () => api('submit', a[0]),
+  getDashboard: () => api('dashboard', { pin: a[0] }),
+  addBin: () => api('addBin', { pin: a[0], bin: a[1] }),
+  setBinActive: () => api('setBinActive', { pin: a[0], id: a[1], active: a[2] }),
+  getImage: () => api('image', { pin: PIN, id: a[0] }),
+  analysePending: () => api('analyse', { pin: a[0], model: a[1] }),
+  setKey: () => api('setKey', { pin: a[0], key: a[1], model: a[2] })
+}[fn]());
+const link = q => APP.url + (q ? '#' + q : '');
+const fmtTime = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleString('en-GB', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }); };
+const dayKey = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toISOString().slice(0,10); };
+const pct = v => (v === null || v === undefined || isNaN(v)) ? '–' : (Math.round(v * 10) / 10) + '%';
+function closeModal(){ $('#modal').classList.remove('on'); }
+function openModal(html){ $('#modalBox').innerHTML = html; $('#modal').classList.add('on'); }
+const LS = { get(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }, del(k){ try { localStorage.removeItem(k); } catch (e) {} } };
+let PIN = LS.get('wv_pin') || '';
+/* rating scales from the du WASTEK Vision deck: general waste 10/25/50, recyclables and food 5/10/20 */
+function thresholds(stream){ return stream === 'General waste' ? [10, 25, 50] : [5, 10, 20]; }
+function band(v, stream){ if (v === null || v === undefined || isNaN(v)) return 'NA'; const t = thresholds(stream); return v <= t[0] ? 'GREEN' : v <= t[1] ? 'YELLOW' : v <= t[2] ? 'AMBER' : 'RED'; }
+const PALETTE = ['#E53935','#1E88E5','#FDD835','#8E24AA','#FB8C00','#43A047','#00ACC1','#6D4C41','#9E9E9E','#D81B60','#3949AB','#7CB342'];
+function colorFor(material){ if (!colorFor.map) colorFor.map = {}; const k = material.toLowerCase(); if (!colorFor.map[k]) colorFor.map[k] = PALETTE[Object.keys(colorFor.map).length % PALETTE.length]; return colorFor.map[k]; }
+
+/* ---------- image compression ---------- */
+function compress(file, maxSide, quality){
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onerror = () => reject(new Error('Could not read photo'));
+    r.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Could not decode photo'));
+      img.onload = () => {
+        const sc = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', quality));
+      };
+      img.src = r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
+/* ================= CAPTURE (cleaner phone) ================= */
+async function renderCapture(){
+  $('#root').innerHTML = `<div class="caphd"><div class="brand" style="padding:0;border:0;margin:0"><div class="mark">W</div><div><div class="t" style="color:#fff">WASTEK Vision</div><div class="s" style="color:#CDEEDC">du Telecom pilot</div></div></div></div><div class="cap" id="main"><div class="card"><span class="spin"></span> Loading…</div></div>`;
+  const m = $('#main');
+  let bin;
+  try { bin = await call('getBin', APP.binId); } catch (e) { m.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  if (!bin) { m.innerHTML = `<div class="err">Bin "${esc(APP.binId)}" is not registered. Please tell your supervisor.</div>`; return; }
+  if (!bin.active) { m.innerHTML = `<div class="err">Bin ${esc(bin.id)} is not active in the pilot.</div>`; return; }
+  const cleaner = LS.get('wv_cleaner') || '';
+  m.innerHTML = `
+    <div class="card"><div class="bin"><div class="id">${esc(bin.id)}</div><div class="where">${esc(bin.floor)} · ${esc(bin.location)}</div><span class="stream">${esc(bin.stream)}</span></div></div>
+    <div class="card">
+      <h2>Take 2 photos</h2>
+      <div class="g2">
+        <div class="shot" id="s1"><span class="num">1</span><div style="font-size:34px">📷</div><div><b>Top view</b></div><div class="hint">Inside the bin, before removing the bag</div><input type="file" accept="image/*" capture="environment" onchange="pick(this,1)"></div>
+        <div class="shot" id="s2"><span class="num">2</span><div style="font-size:34px">📷</div><div><b>Side view</b></div><div class="hint">The bag after removing it from the bin</div><input type="file" accept="image/*" capture="environment" onchange="pick(this,2)"></div>
+      </div>
+      <label>How full was the bin? (optional)</label>
+      <div class="chips" id="fill">${['Empty','1/4','1/2','3/4','Full','Overflowing'].map(f => `<span class="chip" onclick="chip(this)">${f}</span>`).join('')}</div>
+      <label>Your name (optional)</label><input type="text" id="cleaner" value="${esc(cleaner)}" placeholder="Name">
+      <label>Note (optional)</label><input type="text" id="note" placeholder="Anything unusual?">
+      <div style="height:12px"></div><div id="msg"></div>
+      <button class="btn" id="submit" disabled onclick="submit()">Submit</button>
+    </div>`;
+  window.BIN = bin; window.PHOTOS = {};
+}
+function chip(el){ [...el.parentNode.children].forEach(c => c.classList.remove('on')); el.classList.add('on'); }
+async function pick(input, n){
+  const f = input.files && input.files[0]; if (!f) return;
+  const box = $('#s' + n);
+  box.innerHTML = `<span class="num">${n}</span><span class="spin"></span>`;
+  try {
+    const data = await compress(f, 1280, 0.8);
+    PHOTOS[n] = data; box.classList.add('ok');
+    box.innerHTML = `<span class="num">${n}</span><img src="${data}"><div class="hint">Tap to retake</div><input type="file" accept="image/*" capture="environment" onchange="pick(this,${n})">`;
+  } catch (e) {
+    box.innerHTML = `<span class="num">${n}</span><div class="err">${esc(e.message)}</div><input type="file" accept="image/*" capture="environment" onchange="pick(this,${n})">`;
+  }
+  $('#submit').disabled = !(PHOTOS[1] && PHOTOS[2]);
+}
+async function submit(){
+  const btn = $('#submit'); btn.disabled = true; btn.innerHTML = '<span class="spin" style="border-top-color:#fff;border-color:rgba(255,255,255,.4)"></span> Uploading…';
+  const cleaner = $('#cleaner').value.trim(); LS.set('wv_cleaner', cleaner);
+  const fillEl = $('#fill .chip.on');
+  try {
+    const r = await call('submitCapture', { binId: BIN.id, cleaner, fill: fillEl ? fillEl.textContent : '', note: $('#note').value, photo1: PHOTOS[1], photo2: PHOTOS[2] });
+    $('#main').innerHTML = `<div class="card ok-screen"><div class="big">✓</div><h1>Submitted</h1><p class="mute">${esc(BIN.id)} · ${esc(fmtTime(r.time))}</p><p class="faint">Ref ${esc(r.id)}</p><div style="height:16px"></div><button class="btn sec" onclick="location.reload()">Submit another for this bin</button></div>`;
+  } catch (e) {
+    $('#msg').innerHTML = `<div class="err">Upload failed: ${esc(e.message)}. Please try again.</div>`;
+    btn.disabled = false; btn.textContent = 'Submit';
+  }
+}
+
+/* ================= ADMIN SHELL ================= */
+let D = null, IMG = {}, CH = {}, PAGE = 'comp', F = { period: '30', floor: '', stream: '' };
+const PAGES = [['comp', '📊', 'Composition and Contamination'], ['queue', '☰', 'Inspection Queue'], ['bins', '⚙', 'Bins and QR codes']];
+function shell(){
+  $('#root').innerHTML = `<div class="app">
+    <aside class="side">
+      <div class="brand"><div class="mark">W</div><div><div class="t">WASTEK</div><div class="s">du Telecom · Vision pilot</div></div></div>
+      <nav><div class="grp">👁 WASTEK VISION</div>${PAGES.map(([k, ic, t]) => `<a data-p="${k}" class="${PAGE === k ? 'on' : ''}"><span class="ic">${ic}</span>${t}</a>`).join('')}</nav>
+    </aside>
+    <main id="main"></main></div>`;
+  [...document.querySelectorAll('.side a')].forEach(a => a.onclick = () => { PAGE = a.dataset.p; renderAdmin(false); });
+}
+function pinCard(msg){
+  $('#root').innerHTML = `<div class="cap" style="padding-top:60px"><div class="brand"><div class="mark">W</div><div><div class="t">WASTEK Vision</div><div class="s">du Telecom pilot</div></div></div>
+    <div class="card"><h2>${esc(msg)}</h2><input type="password" id="pinIn" placeholder="PIN" inputmode="numeric" style="width:100%"><div style="height:10px"></div><button class="btn" id="pinGo" style="width:100%">Continue</button></div></div>`;
+  $('#pinGo').onclick = () => { PIN = $('#pinIn').value.trim(); if (!PIN) return; LS.set('wv_pin', PIN); renderAdmin(true); };
+  $('#pinIn').onkeydown = e => { if (e.key === 'Enter') $('#pinGo').click(); };
+  $('#pinIn').focus();
+}
+async function renderAdmin(reload){
+  if (!PIN) { pinCard('Enter PIN'); return; }
+  if (reload !== false || !D) {
+    shell(); $('#main').innerHTML = '<div class="card"><span class="spin"></span> Loading…</div>';
+    try { D = await call('getDashboard', PIN); }
+    catch (e) {
+      if (/PIN/.test(e.message)) { PIN = ''; LS.del('wv_pin'); pinCard('Wrong PIN, try again'); return; }
+      $('#main').innerHTML = `<div class="err">${esc(e.message)}</div>`; return;
+    }
+  } else shell();
+  ({ comp: renderComp, queue: renderQueue, bins: renderBins }[PAGE])();
+}
+
+/* ---------- filters and data ---------- */
+function floors(){ return [...new Set(D.bins.map(b => b.floor).filter(Boolean))].sort(); }
+function inPeriod(s, days){ if (!days) return true; const d = new Date(s.time); const from = new Date(); from.setDate(from.getDate() - Number(days)); from.setHours(0,0,0,0); return d >= from; }
+function filtered(prev){
+  return D.submissions.filter(s => {
+    if (F.floor && s.floor !== F.floor) return false;
+    if (F.stream && s.stream !== F.stream) return false;
+    if (!F.period) return !prev;
+    const d = new Date(s.time), n = Number(F.period); const a = new Date(); a.setDate(a.getDate() - n); a.setHours(0,0,0,0);
+    if (!prev) return d >= a;
+    const b = new Date(a); b.setDate(b.getDate() - n); return d >= b && d < a;
+  });
+}
+function filterBar(){
+  return `<div class="top noprint">
+    <div class="fld"><label>Site</label><select disabled><option>du HQ</option></select></div>
+    <div class="fld"><label>Period</label><select id="f_period" onchange="F.period=this.value;renderAdmin(false)">${[['1','Today'],['7','Last 7 days'],['30','Last 30 days'],['','All']].map(([v,t]) => `<option value="${v}" ${F.period === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="fld"><label>Floor</label><select id="f_floor" onchange="F.floor=this.value;renderAdmin(false)"><option value="">All</option>${floors().map(f => `<option ${F.floor === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
+    <div class="fld"><label>Stream</label><select id="f_stream" onchange="F.stream=this.value;renderAdmin(false)"><option value="">All</option>${APP.streams.map(s => `<option ${F.stream === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
+    <div class="fld" style="margin-left:auto;align-self:flex-end"><button class="btn sec sm" onclick="renderAdmin(true)">Refresh</button></div>
+  </div>`;
+}
+/* aggregate one set of submissions: composition (avg share by material), out-of-place rate, top out-of-place */
+function agg(subs){
+  const done = subs.filter(s => s.aiStatus === 'Done');
+  const mat = {};
+  done.forEach(s => s.materials.forEach(m => { const k = m.material; mat[k] = mat[k] || { material: k, sum: 0, oop: 0, n: 0 }; mat[k].sum += Number(m.share_pct) || 0; if (!m.belongs) mat[k].oop++; mat[k].n++; }));
+  const comp = Object.values(mat).map(m => ({ material: m.material, share: done.length ? m.sum / done.length : 0, oop: m.oop > m.n / 2 })).sort((a, b) => b.share - a.share);
+  const rate = done.length ? done.reduce((a, s) => a + (Number(s.contamination) || 0), 0) / done.length : null;
+  return { n: subs.length, scored: done.length, rate, comp, top: comp.filter(c => c.oop).slice(0, 3) };
+}
+function trendArrow(now, prev){ if (prev === undefined || prev === null) return '<span class="flat">→</span>'; const d = now - prev; return Math.abs(d) < 0.5 ? '<span class="flat">→</span>' : d > 0 ? '<span class="up">↑</span>' : '<span class="down">↓</span>'; }
+
+/* ================= PAGE: Composition and Contamination ================= */
+function renderComp(){
+  const subs = filtered(false), prevSubs = filtered(true);
+  const streams = F.stream ? [F.stream] : APP.streams.filter(st => D.bins.some(b => b.stream === st) || subs.some(s => s.stream === st));
+  const pending = D.submissions.filter(s => s.aiStatus === 'Pending').length;
+  const modelSel = `<select id="aiModel" style="min-width:170px"><option value="claude-sonnet-5-5" ${D.model === 'claude-sonnet-5-5' ? 'selected' : ''}>Claude Sonnet</option><option value="claude-opus-5-5" ${D.model === 'claude-opus-5-5' ? 'selected' : ''}>Claude Opus</option></select>`;
+  const aiNote = D.hasKey
+    ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn sm" id="anl" onclick="analyse()" ${pending ? '' : 'disabled'}>Analyse pending (${pending}) with</button>${modelSel}<button class="btn sec sm" onclick="keyForm()">Change API key</button></div>`
+    : `<div class="alert" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">AI scoring is off (${pending} waiting). <button class="btn sm" onclick="keyForm()">Connect Claude</button></div>`;
+  const cards = streams.map(st => {
+    const a = agg(subs.filter(s => s.stream === st)), p = agg(prevSubs.filter(s => s.stream === st));
+    const b = band(a.rate, st);
+    const bar = a.comp.map(c => `<span class="${c.oop ? 'oop' : ''}" style="width:${c.share}%;background:${colorFor(c.material)}" title="${esc(c.material)} ${pct(c.share)}"></span>`).join('');
+    const leg = a.comp.slice(0, 8).map(c => `<div><i style="background:${colorFor(c.material)}"></i>${esc(c.material)}<b>${pct(c.share)}</b></div>`).join('');
+    const top = a.top.map(c => { const pc = p.comp.find(x => x.material === c.material); return `<tr><td>${esc(c.material)}</td><td>${pct(c.share)}</td><td>${trendArrow(c.share, pc ? pc.share : null)}</td></tr>`; }).join('');
+    return `<div class="sc">
+      <div class="hd"><h2>${esc(st)}</h2><span class="band ${b}">${b === 'NA' ? 'NO DATA' : b}</span></div>
+      <div class="kp"><div><div class="l">Out-of-place rate</div><div class="v ${b}">${pct(a.rate)}</div></div><div><div class="l">Inspections this period</div><div class="v">${a.n}</div><div class="faint">${a.scored} scored</div></div></div>
+      <h3>Composition by apparent volume</h3>
+      <div class="bar">${bar || '<span style="width:100%;background:#EEF0F2"></span>'}</div>
+      <div class="leg">${leg || '<div class="faint">No scored inspections yet</div>'}</div>
+      <div class="note"><span class="hatch"></span> Hatched = out-of-place</div>
+      <h3>Top out-of-place materials</h3>
+      <table><thead><tr><th>Material</th><th>Share</th><th>Trend</th></tr></thead><tbody>${top || '<tr><td colspan="3" class="faint">None found</td></tr>'}</tbody></table>
+    </div>`;
+  }).join('');
+  /* by-bin table */
+  const byBin = D.bins.filter(b => b.active && (!F.floor || b.floor === F.floor) && (!F.stream || b.stream === F.stream)).map(b => {
+    const a = agg(subs.filter(s => s.binId === b.id)); const bd = band(a.rate, b.stream);
+    return `<tr class="click" onclick="PAGE='queue';QBIN='${esc(b.id)}';renderAdmin(false)"><td><b>${esc(b.id)}</b></td><td>${esc(b.floor)}</td><td>${esc(b.location)}</td><td>${esc(b.stream)}</td><td>${a.n}</td><td>${pct(a.rate)}</td><td><span class="band ${bd}">${bd === 'NA' ? 'NO DATA' : bd}</span></td><td>${a.top[0] ? esc(a.top[0].material) : '–'}</td></tr>`;
+  }).join('');
+  $('#main').innerHTML = `${filterBar()}
+    <div style="margin-bottom:12px"><h1>Composition and Contamination</h1><div class="faint">du HQ pilot · shares are estimates by apparent volume from photos · scales: general waste 10/25/50, recyclables and food 5/10/20</div></div>
+    <div class="card noprint">${aiNote}<div id="aiMsg"></div></div>
+    <div class="cards3">${cards || '<div class="card">No bins registered yet.</div>'}</div>
+    <div class="card"><h2>Out-of-place rate by day, per stream</h2><canvas id="c1"></canvas></div>
+    <div class="card"><h2>Composition by bin location</h2><div class="wrap"><table><thead><tr><th>Bin</th><th>Floor</th><th>Location</th><th>Stream</th><th>Inspections</th><th>Out-of-place rate</th><th>Band</th><th>Top out-of-place material</th></tr></thead><tbody>${byBin || '<tr><td colspan="8" class="faint">No active bins</td></tr>'}</tbody></table></div></div>`;
+  trendChart(subs, streams);
+}
+function trendChart(subs, streams){
+  const n = F.period ? Number(F.period) : 30, days = [];
+  for (let i = n - 1; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d.toISOString().slice(0,10)); }
+  const colors = { 'General waste': '#FB8C00', 'Mixed recyclables': '#067A48', 'Paper & card': '#1E88E5', 'Organic/food': '#09B96E', 'Glass': '#00ACC1', 'Hazardous': '#8E24AA' };
+  const ds = streams.map(st => ({ label: st, borderColor: colors[st] || '#999', backgroundColor: colors[st] || '#999', spanGaps: true, tension: .2,
+    data: days.map(k => { const x = subs.filter(s => s.stream === st && s.aiStatus === 'Done' && dayKey(s.time) === k); return x.length ? Math.round(x.reduce((a, s) => a + s.contamination, 0) / x.length * 10) / 10 : null; }) }));
+  Object.values(CH).forEach(c => c.destroy()); CH = {};
+  CH.c1 = new Chart($('#c1'), { type: 'line', data: { labels: days.map(d => d.slice(5)), datasets: ds },
+    options: { plugins: { legend: { position: 'top', align: 'end' } }, scales: { y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } } } } });
+}
+
+/* ================= PAGE: Inspection Queue ================= */
+let QBIN = '';
+function renderQueue(){
+  const rows = filtered(false).filter(s => !QBIN || s.binId === QBIN).slice(0, 300);
+  $('#main').innerHTML = `${filterBar()}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px"><div><h1>Inspection Queue</h1><div class="faint">Every submission with its photos and AI result</div></div>
+      <div class="fld"><label>Bin</label><select onchange="QBIN=this.value;renderAdmin(false)"><option value="">All bins</option>${D.bins.map(b => `<option ${QBIN === b.id ? 'selected' : ''}>${esc(b.id)}</option>`).join('')}</select></div></div>
+    <div class="card"><div class="wrap"><table><thead><tr><th>Photos</th><th>Time</th><th>Bin</th><th>Stream</th><th>Fill</th><th>Out-of-place</th><th>Band</th><th>Top materials</th><th>Status</th></tr></thead><tbody>
+      ${rows.map(s => { const b = s.aiStatus === 'Done' ? band(s.contamination, s.stream) : 'PENDING'; return `<tr class="click" onclick="detail('${esc(s.id)}')"><td style="white-space:nowrap"><img class="thumb" data-id="${esc(s.photo1)}" alt=""><img class="thumb" data-id="${esc(s.photo2)}" alt=""></td>
+        <td style="white-space:nowrap">${esc(fmtTime(s.time))}</td><td><b>${esc(s.binId)}</b><br><span class="faint">${esc(s.floor)}</span></td><td>${esc(s.stream)}</td><td>${esc(s.fill)}</td>
+        <td>${s.aiStatus === 'Done' ? pct(s.contamination) : ''}</td><td><span class="band ${b}">${b}</span></td>
+        <td class="mute">${esc(s.materials.slice(0, 3).map(x => x.material + ' ' + x.share_pct + '%').join(', '))}</td><td>${esc(s.aiStatus)}</td></tr>`; }).join('') || '<tr><td colspan="9" class="faint">No submissions in this period.</td></tr>'}
+    </tbody></table></div></div>`;
+  [...document.querySelectorAll('#main .thumb')].slice(0, 40).forEach(loadThumb);
+}
+async function loadThumb(img){ const id = img.dataset.id; if (!id) return; try { img.src = await image(id); } catch (e) {} }
+function image(id){ if (!IMG[id]) IMG[id] = call('getImage', id); return IMG[id]; }
+async function detail(id){
+  const s = D.submissions.find(x => x.id === id); if (!s) return;
+  const b = s.aiStatus === 'Done' ? band(s.contamination, s.stream) : 'PENDING';
+  openModal(`<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">${esc(s.binId)} · ${esc(fmtTime(s.time))}</h2><button class="btn sec sm" onclick="closeModal()">Close</button></div>
+    <p class="mute">${esc(s.floor)} · ${esc(s.location)} · ${esc(s.stream)}${s.cleaner ? ' · ' + esc(s.cleaner) : ''}${s.fill ? ' · fill ' + esc(s.fill) : ''}</p>
+    ${s.note ? `<p>Note: ${esc(s.note)}</p>` : ''}
+    <div class="g2"><div><h3>1 · Top view</h3><img id="d1" alt=""></div><div><h3>2 · Side view</h3><img id="d2" alt=""></div></div>
+    <div style="height:12px"></div>
+    ${s.aiStatus === 'Done' ? `
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="band ${b}" style="font-size:13px;padding:6px 12px">${b}</span><b>Out-of-place ${pct(s.contamination)}</b><span class="mute">· fill (AI) ${pct(s.fillAi)} · confidence ${esc(s.confidence)}</span></div>
+      <table style="margin-top:10px"><thead><tr><th>Material</th><th>Share</th><th>Belongs in ${esc(s.stream)}</th></tr></thead><tbody>${s.materials.map(x => `<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${colorFor(x.material)};margin-right:8px"></i>${esc(x.material)}</td><td>${esc(x.share_pct)}%</td><td>${x.belongs ? 'Yes' : '<b style="color:var(--red)">No, out-of-place</b>'}</td></tr>`).join('')}</tbody></table>
+      <p class="mute">${esc(s.aiNotes)}</p>` : `<p class="mute">AI status: ${esc(s.aiStatus)}${s.aiNotes ? ' · ' + esc(s.aiNotes) : ''}</p>`}`);
+  try { $('#d1').src = await image(s.photo1); $('#d2').src = await image(s.photo2); } catch (e) {}
+}
+function keyForm(){
+  openModal(`<h2>Connect Claude</h2><p class="mute">Paste an Anthropic API key (console.anthropic.com). It is stored server-side in the Apps Script project, never in this page.</p>
+    <input type="password" id="k_key" placeholder="sk-ant-..." style="width:100%"><div style="height:10px"></div>
+    <label class="faint">Model</label><select id="k_model" style="width:100%"><option value="claude-sonnet-5-5">Claude Sonnet (faster, cheaper)</option><option value="claude-opus-5-5">Claude Opus (most capable)</option></select>
+    <div style="height:12px"></div><div id="k_msg"></div><button class="btn" onclick="saveKey()">Save</button> <button class="btn sec" onclick="closeModal()">Cancel</button>`);
+}
+async function saveKey(){
+  try { await call('setKey', PIN, $('#k_key').value.trim(), $('#k_model').value); closeModal(); renderAdmin(true); }
+  catch (e) { $('#k_msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+async function analyse(){
+  const b = $('#anl'); b.disabled = true; b.textContent = 'Scoring… (up to 5 per run)';
+  try {
+    const r = await call('analysePending', PIN, $('#aiModel') ? $('#aiModel').value : '');
+    $('#aiMsg').innerHTML = `<p class="mute">Scored ${r.done}. Remaining ${r.remaining}.${r.errors.length ? ' Errors: ' + esc(r.errors.join(' | ')) : ''}</p>`;
+    renderAdmin(true);
+  } catch (e) { $('#aiMsg').innerHTML = `<div class="err">${esc(e.message)}</div>`; b.disabled = false; b.textContent = 'Analyse pending'; }
+}
+
+/* ================= PAGE: Bins and QR codes ================= */
+function renderBins(){
+  const bins = D.bins, active = bins.filter(b => b.active);
+  $('#main').innerHTML = `
+    <div style="margin-bottom:12px" class="noprint"><h1>Bins and QR codes</h1><div class="faint">Register the pilot bins, print one QR card per bin</div></div>
+    <div class="card noprint">
+      <h2>Add a bin</h2>
+      <div class="top">
+        <div class="fld"><label>Bin ID (printed on the card)</label><input type="text" id="b_id" placeholder="e.g. HQ-1F-B01"></div>
+        <div class="fld"><label>Floor</label><input type="text" id="b_floor" placeholder="e.g. 1st Floor"></div>
+        <div class="fld"><label>Location</label><input type="text" id="b_loc" placeholder="e.g. Open office area" style="min-width:240px"></div>
+        <div class="fld"><label>Stream</label><select id="b_stream">${APP.streams.map(s => `<option>${esc(s)}</option>`).join('')}</select></div>
+        <div class="fld" style="align-self:flex-end"><button class="btn" onclick="addBin()">Add bin</button></div>
+      </div><div id="b_msg"></div>
+    </div>
+    <div class="card noprint">
+      <h2>Bins in the pilot <span class="mute">(${bins.length})</span></h2>
+      <div class="wrap"><table><thead><tr><th>Bin ID</th><th>Floor</th><th>Location</th><th>Stream</th><th>Active</th><th></th><th></th></tr></thead>
+      <tbody>${bins.map(b => `<tr><td><b>${esc(b.id)}</b></td><td>${esc(b.floor)}</td><td>${esc(b.location)}</td><td>${esc(b.stream)}</td><td>${b.active ? 'Yes' : 'No'}</td>
+        <td><a class="btn sec sm" href="${esc(link('bin=' + encodeURIComponent(b.id)))}" target="_blank">Open capture page</a></td>
+        <td><button class="btn sec sm" onclick="toggleBin('${esc(b.id)}',${b.active ? 'false' : 'true'})">${b.active ? 'Deactivate' : 'Activate'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="faint">No bins yet. Add the first one above.</td></tr>'}</tbody></table></div>
+    </div>
+    <div class="card" id="qrsec">
+      <div class="noprint" style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">QR cards <span class="mute">(${active.length} active bins)</span></h2><button class="btn sm" onclick="window.print()">Print QR cards</button></div>
+      <p class="faint noprint">Print on A4, cut, stick one card on each bin. Scanning opens the capture page for that bin.</p>
+      <div class="qrgrid">${active.map((b, i) => `<div class="qrcard"><div class="id">${esc(b.id)}</div><div class="where">${esc(b.floor)} · ${esc(b.location)}</div><div class="q" id="q${i}"></div><span class="stream">${esc(b.stream)}</span><div class="how">Scan · Photo inside bin · Photo of bag · Submit</div></div>`).join('') || '<p class="faint">No active bins.</p>'}</div>
+    </div>`;
+  active.forEach((b, i) => { try { new QRCode(document.getElementById('q' + i), { text: link('bin=' + encodeURIComponent(b.id)), width: 150, height: 150, correctLevel: QRCode.CorrectLevel.M }); } catch (e) {} });
+}
+async function addBin(){
+  $('#b_msg').innerHTML = '';
+  try { await call('addBin', PIN, { id: $('#b_id').value, floor: $('#b_floor').value, location: $('#b_loc').value, stream: $('#b_stream').value }); renderAdmin(true); }
+  catch (e) { if (/PIN/.test(e.message)) { PIN = ''; LS.del('wv_pin'); } $('#b_msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+async function toggleBin(id, active){
+  try { await call('setBinActive', PIN, id, active); renderAdmin(true); }
+  catch (e) { if (/PIN/.test(e.message)) { PIN = ''; LS.del('wv_pin'); } alert(e.message); }
+}
+
+/* ---------- boot ---------- */
+window.addEventListener('error', ev => { const m = $('#main') || $('#root'); if (m && /Loading/.test(m.textContent)) m.innerHTML = '<div class="err">Page error: ' + esc(ev.message) + '</div>'; });
+if (APP.view === 'qr') PAGE = 'bins';
+window.addEventListener('hashchange', () => location.reload());
+Promise.resolve().then(() => (APP.view === 'capture' ? renderCapture : renderAdmin)(true)).catch(e => { $('#root').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+</script>
+</body>
+</html>
