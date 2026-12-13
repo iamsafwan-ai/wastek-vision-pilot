@@ -1157,7 +1157,7 @@ function accessSection(){
     <div class="addgrid">
       <div class="fld"><label>Customer</label><input type="text" id="ac_company" list="dl_acc_company" placeholder="Choose or type a customer"></div>
       <div class="fld"><label>Label</label><input type="text" id="ac_label" placeholder="e.g. du facilities team"></div>
-      <div class="fld"><label>PIN (optional, 4 to 8 digits)</label><input type="text" id="ac_pin_in" inputmode="numeric" placeholder="Leave empty to generate"></div>
+      <div class="fld"><label>PIN (optional, 4 to 16 letters or digits)</label><input type="text" id="ac_pin_in" placeholder="Leave empty to generate"></div>
       <div class="fld"><button class="btn" id="ac_add" onclick="addAccessRow()">Add</button></div>
     </div>
     <div id="ac_msg" style="margin-top:10px"></div>
@@ -1198,7 +1198,7 @@ async function changeAccessPin(id){
   const row = (ACC || []).find(a => Number(a.id) === id); if (!row) return;
   const host = $('#ac_msg'); if (!host) return;
   host.innerHTML = `<div class="pinshow"><div class="faint">New PIN for ${esc(row.company)}${row.label ? ' · ' + esc(row.label) : ''}</div>
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0"><input type="text" id="ac_pin_new" inputmode="numeric" placeholder="4 to 8 digits" style="max-width:160px"><button class="btn sm" id="ac_pin_save">Save</button><button class="btn sec sm" onclick="$('#ac_msg').innerHTML=''">Cancel</button></div><div id="ac_pin_err"></div></div>`;
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0"><input type="text" id="ac_pin_new" inputmode="numeric" placeholder="4 to 16 letters or digits" style="max-width:160px"><button class="btn sm" id="ac_pin_save">Save</button><button class="btn sec sm" onclick="$('#ac_msg').innerHTML=''">Cancel</button></div><div id="ac_pin_err"></div></div>`;
   $('#ac_pin_save').onclick = async () => {
     const v = $('#ac_pin_new').value.trim(); $('#ac_pin_save').disabled = true;
     try { ACC = await call('setAccessPin', PIN, id, v); host.innerHTML = '<p class="okmsg">PIN updated.</p>'; renderAccess(); }

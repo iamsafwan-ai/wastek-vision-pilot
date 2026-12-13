@@ -926,7 +926,7 @@ class Api {
     const adminPin = (await this.getConf_("PIN")) || "1234";
     const want = String(chosen == null ? "" : chosen).trim();
     if (want) {
-      if (!/^\d{4,8}$/.test(want)) throw new Error("PIN must be 4 to 8 digits.");
+      if (!/^[A-Za-z0-9]{4,16}$/.test(want)) throw new Error("PIN must be 4 to 16 letters or digits, no spaces.");
       if (want === adminPin) throw new Error("That PIN is the admin PIN. Choose another.");
       const res = await this.sb.from("access").insert({ company: co, pin: want, role: "customer", label: lb, active: true }).select("id,company,pin,role,label,active,created").single();
       if (res.error) throw new Error(res.error.code === "23505" ? "That PIN is already used by another customer." : res.error.message);
@@ -950,7 +950,7 @@ class Api {
     const n = Number(id);
     if (!Number.isInteger(n)) throw new Error("Login not found.");
     const want = String(newPin == null ? "" : newPin).trim();
-    if (!/^\d{4,8}$/.test(want)) throw new Error("PIN must be 4 to 8 digits.");
+    if (!/^[A-Za-z0-9]{4,16}$/.test(want)) throw new Error("PIN must be 4 to 16 letters or digits, no spaces.");
     const adminPin = (await this.getConf_("PIN")) || "1234";
     if (want === adminPin) throw new Error("That PIN is the admin PIN. Choose another.");
     const res = await this.sb.from("access").update({ pin: want }).eq("id", n);
