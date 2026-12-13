@@ -14,6 +14,7 @@ The WASTEK Vision pilot API runs as one Supabase Edge Function (`api`). Data is 
 5. **Secrets.** None to add. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to the function automatically. The Anthropic API key is saved later from the dashboard (Configuration > Connect Claude) into the `config` table.
 6. **Connect the front end.** Copy the function URL shown on the function page (`https://<project-ref>.supabase.co/functions/v1/api`) into `API_URL` near the top of `index.html`, then commit and push.
 7. **Check.** Open the dashboard, enter PIN `1234`, then change the PIN on the Configuration page.
+8. **Customer logins and scheduled scoring.** SQL Editor > New query, paste the whole of `migration_002_access.sql`, Run. This creates the table `access` (customer logins), adds the config key `SCHEDULE_KEY`, and schedules the job `vision-analyse` (every 30 minutes) that scores pending inspections through the `api` function. If the run stops with a permission error on `pg_cron` or `pg_net`, open Database > Extensions, enable **pg_cron** and **pg_net**, then run the file again. It is safe to run more than once.
 
 ## Later code changes
 
@@ -24,8 +25,12 @@ Edge Functions > `api` > Code, paste the new `index.ts`, Deploy. The URL stays t
 | Part | Where |
 |---|---|
 | API | Edge Function `api` |
-| Data | Postgres tables `sites`, `bins`, `submissions`, `corrections` |
-| Settings | Table `config`: `PIN`, `MODEL`, `ANTHROPIC_API_KEY` |
+| Data | Postgres tables `sites`, `bins`, `submissions`, `corrections`, `access` |
+| Settings | Table `config`: `PIN` (admin login), `MODEL`, `ANTHROPIC_API_KEY`, `SCHEDULE_KEY` |
+| Customer logins | Table `access`: one row per customer PIN, created on the Configuration page (Customer access) |
+| Scheduled scoring | pg_cron job `vision-analyse` runs `public.run_vision_analyse()` every 30 minutes |
 | Photos | Storage bucket `photos` (private), `<binId>/<yyyyMMdd_HHmmss_SSS>_<1 or 2>.jpg`; the dashboard gets signed links valid for 1 hour |
 
 To change the PIN by hand: Table Editor > `config` > row `PIN`.
+
+To check the scheduled scoring: `select * from cron.job_run_details order by start_time desc limit 5;` and `select id, status_code, left(content, 200) from net._http_response order by id desc limit 5;`

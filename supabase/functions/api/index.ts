@@ -19,7 +19,7 @@ const SIGNED_URL_SECONDS = 3600;
 
 const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-schedule-key",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 
@@ -83,6 +83,12 @@ function toIso_(v: Any): string {
   if (!v) return "";
   const d = new Date(v);
   return isNaN(d.getTime()) ? String(v) : d.toISOString();
+}
+const NOT_ALLOWED = "Not allowed for this login.";
+/** Random 6-digit PIN (100000 to 999999) for a customer login. */
+function randomPin_(): string { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(100000 + (a[0] % 900000)); }
+function accRow_(r: Any) {
+  return { id: Number(r.id), company: String(r.company ?? ""), pin: String(r.pin ?? ""), role: String(r.role ?? "customer"), label: String(r.label ?? ""), active: r.active !== false, created: toIso_(r.created) };
 }
 function compText_(mats: Any[]): string { return (mats || []).map((m: Any) => m.material + " " + m.share_pct + "%").join(", "); }
 function must<T = Any>(res: { data: T; error: Any }): T {
@@ -162,9 +168,65 @@ class Api {
     must(await this.sb.from("config").upsert({ key, value }, { onConflict: "key" }));
     this.CONF_ = null;
   }
-  async checkPin_(pin: Any) {
+  /* ---------- logins: admin (config PIN) or customer (active row in the access table) ---------- */
+  AUTH: { role: string; company: string | null } | null = null;
+
+  /** Resolves a PIN to {role, company}. Admin is the config PIN; a customer PIN is an active access row. */
+  async auth_(pin: Any): Promise<{ role: string; company: string | null }> {
+    const p = String(pin || "");
     const want = (await this.getConf_("PIN")) || "1234";
-    if (String(pin || "") !== want) throw new Error("Wrong PIN.");
+    if (p && p === want) return (this.AUTH = { role: "admin", company: null });
+    if (p.trim()) {
+      /* a missing access table (migration not run yet) behaves like no match */
+      const { data, error } = await this.sb.from("access").select("company").eq("pin", p.trim()).eq("active", true).limit(1);
+      if (!error && data && data.length) return (this.AUTH = { role: "customer", company: String(data[0].company || "") });
+    }
+    this.AUTH = null;
+    throw new Error("Wrong PIN.");
+  }
+  async admin_(pin: Any) {
+    const a = await this.auth_(pin);
+    if (a.role !== "admin") throw new Error(NOT_ALLOWED);
+    return a;
+  }
+  isCust_(): boolean { return !!this.AUTH && this.AUTH.role === "customer"; }
+
+  /* ---------- customer scoping (admin sees everything) ---------- */
+  async mySites_(): Promise<Any[]> {
+    const all = await this.getSites_();
+    if (!this.isCust_()) return all;
+    const co = lc_(this.AUTH!.company);
+    return all.filter((s) => lc_(s.company) === co);
+  }
+  async mySiteSet_(): Promise<Set<string>> { return new Set((await this.mySites_()).map((s) => lc_(s.site))); }
+  async myBins_(): Promise<Any[]> {
+    const all = await this.getBins();
+    if (!this.isCust_()) return all;
+    const set = await this.mySiteSet_();
+    return all.filter((b) => set.has(lc_(b.site)));
+  }
+  async binIsMine_(b: Any): Promise<boolean> { return !this.isCust_() || (!!b && (await this.mySiteSet_()).has(lc_(b.site))); }
+  /** Customer company spelling as stored in Sites (falls back to the access row text). */
+  async myCompanyName_(): Promise<string> {
+    const co = String((this.AUTH && this.AUTH.company) || "");
+    const hit = (await this.getSites_()).find((s) => lc_(s.company) === lc_(co));
+    return cleanText_(hit ? hit.company : co);
+  }
+  /**
+   * Submissions of the customer's sites. A submission counts by its stored site; when that site name
+   * no longer exists in Sites (renamed since), the bin's current site decides.
+   */
+  async subsMine_(subs: Any[]): Promise<Any[]> {
+    if (!this.isCust_()) return subs;
+    const mine = await this.mySiteSet_();
+    const known = new Set((await this.getSites_()).map((s) => lc_(s.site)));
+    const binSite: Record<string, string> = {};
+    (await this.getBins()).forEach((b) => { binSite[lc_(b.id)] = lc_(b.site); });
+    return subs.filter((s) => {
+      const site = lc_(s.site);
+      if (site && known.has(site)) return mine.has(site);
+      return mine.has(binSite[lc_(s.binId)] || "");
+    });
   }
 
   /** Reads every row (PostgREST returns at most 1000 rows per request). */
@@ -183,11 +245,22 @@ class Api {
   }
 
   /* ---------- dispatcher (same switch as api_ in Code.gs) ---------- */
-  async api_(action: Any, p: Any): Promise<Any> {
+  async api_(action: Any, p: Any, hdr: { scheduleKey?: string } = {}): Promise<Any> {
     switch (action) {
       case "ping": return { time: new Date().toISOString() };
-      case "getBin": return await this.getBin(p.id);
-      case "getBins": return await this.getBins();
+      case "login": { const a = await this.auth_(p.pin); return { role: a.role, company: a.company }; }
+      /* getBin and getBins stay open for the capture page; with a PIN they are scoped to that login */
+      case "getBin": {
+        if (p.pin === undefined || p.pin === null || p.pin === "") return await this.getBin(p.id);
+        await this.auth_(p.pin);
+        const b = await this.getBin(p.id);
+        return b && (await this.binIsMine_(b)) ? b : null;
+      }
+      case "getBins": {
+        if (p.pin === undefined || p.pin === null || p.pin === "") return await this.getBins();
+        await this.auth_(p.pin);
+        return await this.myBins_();
+      }
       case "submit": return await this.submitCapture(p);
       case "uploadPhoto": return await this.uploadPhoto(p.binId, p.which, p.photo);
       case "submitRefs": return await this.submitRefs(p);
@@ -197,25 +270,30 @@ class Api {
       case "editBin": return await this.editBin(p.pin, p.id, p.bin || p);
       case "deleteBin": return await this.deleteBin(p.pin, p.id);
       case "setPin": return await this.setPin(p.pin, p.newPin);
-      case "image": await this.checkPin_(p.pin); return await this.getImage(p.id);
+      case "image": await this.auth_(p.pin); await this.checkImageScope_(p.id); return await this.getImage(p.id);
       case "analyse": return await this.analysePending(p.pin, p.model, p.retryErrors === true, Array.isArray(p.ids) ? p.ids : undefined);
       case "setKey": return await this.setKey(p.pin, p.key, p.model);
       case "review": return await this.reviewSubmission(p.pin, p.id, p.status, p.reason, p.note, p.materials);
       case "deleteSubmission": return await this.deleteSubmission(p.pin, p.id);
       case "importBins": return await this.importBins(p.pin, p.rows || []);
-      case "getSites": await this.checkPin_(p.pin); return await this.getSites_();
+      case "getSites": await this.auth_(p.pin); return await this.mySites_();
       case "addSite": return await this.addSite(p.pin, p.site || {});
       case "editSite": return await this.editSite(p.pin, p.old || {}, p.site || {});
       case "deleteSite": return await this.deleteSite(p.pin, p.site || {});
       case "setSiteActive": return await this.setSiteActive(p.pin, p.site || {}, p.active === true || p.active === "true");
       case "catalogue": return catalogue_();
+      case "listAccess": return await this.listAccess(p.pin);
+      case "addAccess": return await this.addAccess(p.pin, p.company, p.label);
+      case "setAccessActive": return await this.setAccessActive(p.pin, p.id, p.active === true || p.active === "true");
+      case "deleteAccess": return await this.deleteAccess(p.pin, p.id);
+      case "analyseScheduled": return await this.analyseScheduled(hdr.scheduleKey);
       default: throw new UnknownAction();
     }
   }
 
   /** Store the Anthropic API key and model from the dashboard (PIN protected). */
   async setKey(pin: Any, key: Any, model: Any) {
-    await this.checkPin_(pin);
+    await this.admin_(pin);
     if (key) await this.setConf_("ANTHROPIC_API_KEY", String(key).trim());
     if (model) await this.setConf_("MODEL", String(model).trim());
     const c = await this.conf_();
@@ -224,9 +302,11 @@ class Api {
 
   /** Change the dashboard PIN (current PIN required). New PIN: 4 to 8 digits. */
   async setPin(pin: Any, newPin: Any) {
-    await this.checkPin_(pin);
+    await this.admin_(pin);
     const np = String(newPin || "").trim();
     if (!/^\d{4,8}$/.test(np)) throw new Error("New PIN must be 4 to 8 digits.");
+    const used = await this.sb.from("access").select("id").eq("pin", np).limit(1);
+    if (!used.error && used.data && used.data.length) throw new Error("That PIN is used by a customer login. Choose another.");
     await this.setConf_("PIN", np);
     return { changed: true };
   }
@@ -249,53 +329,56 @@ class Api {
   }
 
   async addBin(pin: Any, bin: Any) {
-    await this.checkPin_(pin);
+    await this.auth_(pin);
     const id = String(bin.id || "").trim();
     if (!/^[A-Za-z0-9_\-]{2,20}$/.test(id)) throw new Error("Bin ID: 2 to 20 letters, numbers, - or _ only (no spaces).");
     if (CFG.STREAMS.indexOf(bin.stream) < 0) throw new Error("Unknown stream.");
     if (await this.getBin(id)) throw new Error("Bin ID " + id + " already exists.");
     const loc = await this.checkSiteBuilding_(bin.site, bin.building);
+    if (this.isCust_() && !(await this.mySiteSet_()).has(lc_(loc.site))) throw new Error(NOT_ALLOWED);
     must(await this.sb.from("bins").insert({
       id, site: loc.site, building: loc.building, floor: cleanText_(bin.floor), location: cleanText_(bin.location),
       stream: bin.stream, active: true, added: new Date().toISOString(),
     }));
     this.invalidate_();
-    return await this.getBins();
+    return await this.myBins_();
   }
 
   async setBinActive(pin: Any, id: Any, active: boolean) {
-    await this.checkPin_(pin);
+    await this.auth_(pin);
     const b = await this.getBin(id);
+    if (b && !(await this.binIsMine_(b))) throw new Error("Bin " + id + " not found.");
     if (b) {
       must(await this.sb.from("bins").update({ active: !!active }).eq("id", b.id));
       this.invalidate_();
     }
-    return await this.getBins();
+    return await this.myBins_();
   }
 
   /** Update site, building, floor, location and stream of a bin. The Bin ID cannot be changed. */
   async editBin(pin: Any, id: Any, bin: Any) {
-    await this.checkPin_(pin);
+    await this.auth_(pin);
     bin = bin || {};
     if (CFG.STREAMS.indexOf(bin.stream) < 0) throw new Error("Unknown stream.");
     const loc = await this.checkSiteBuilding_(bin.site, bin.building);
     const b = await this.getBin(id);
-    if (!b) throw new Error("Bin " + id + " not found.");
+    if (!b || !(await this.binIsMine_(b))) throw new Error("Bin " + id + " not found.");
+    if (this.isCust_() && !(await this.mySiteSet_()).has(lc_(loc.site))) throw new Error(NOT_ALLOWED);
     must(await this.sb.from("bins").update({
       site: loc.site, building: loc.building, floor: cleanText_(bin.floor), location: cleanText_(bin.location), stream: bin.stream,
     }).eq("id", b.id));
     this.invalidate_();
-    return await this.getBins();
+    return await this.myBins_();
   }
 
   /** Delete a bin row. Submissions keep the bin ID text. */
   async deleteBin(pin: Any, id: Any) {
-    await this.checkPin_(pin);
+    await this.auth_(pin);
     const b = await this.getBin(id);
-    if (!b) throw new Error("Bin " + id + " not found.");
+    if (!b || !(await this.binIsMine_(b))) throw new Error("Bin " + id + " not found.");
     must(await this.sb.from("bins").delete().eq("id", b.id));
     this.invalidate_();
-    return await this.getBins();
+    return await this.myBins_();
   }
 
   /* ---------- Companies, sites and buildings (one row per building) ---------- */
@@ -317,14 +400,14 @@ class Api {
   cleanSite_(x: Any) {
     x = x || {};
     const o = { company: cleanText_(x.company), site: cleanText_(x.site), building: cleanText_(x.building) };
-    if (!o.company) throw new Error("Company is required.");
+    if (!o.company) throw new Error("Customer is required.");
     if (!o.site) throw new Error("Site is required.");
     return o;
   }
 
   checkSiteCompany_(sites: Any[], x: Any) {
     const other = sites.find((s) => lc_(s.site) === lc_(x.site) && lc_(s.company) !== lc_(x.company));
-    if (other) throw new Error("Site " + other.site + " already belongs to company " + other.company + ".");
+    if (other) throw new Error(this.isCust_() ? "Site " + other.site + " is already in use. Choose another site name." : "Site " + other.site + " already belongs to customer " + other.company + ".");
   }
 
   async binsUsing_(site: Any, building: Any) {
@@ -333,12 +416,13 @@ class Api {
 
   async sitesAndBins_() {
     this.invalidate_();
-    return { sites: await this.getSites_(), bins: await this.getBins() };
+    return { sites: await this.mySites_(), bins: await this.myBins_() };
   }
 
   /** Add a company/site/building row. Adding the first building to a site fills its empty row. */
   async addSite(pin: Any, x: Any) {
-    await this.checkPin_(pin);
+    await this.auth_(pin);
+    if (this.isCust_()) x = Object.assign({}, x || {}, { company: await this.myCompanyName_() });
     const o = this.cleanSite_(x);
     const sites = await this.getSites_();
     this.checkSiteCompany_(sites, o);
@@ -362,17 +446,18 @@ class Api {
    * Bins registered against the old site and building are moved to the new names.
    */
   async editSite(pin: Any, oldX: Any, newX: Any) {
-    await this.checkPin_(pin);
+    await this.auth_(pin);
     const o = { company: cleanText_(oldX && oldX.company), site: cleanText_(oldX && oldX.site), building: cleanText_(oldX && oldX.building) };
+    if (this.isCust_()) newX = Object.assign({}, newX || {}, { company: o.company });
     const n = this.cleanSite_(newX);
     const row = await this.siteRow_(o);
-    if (!row) throw new Error("Site row not found. Refresh and try again.");
+    if (!row || (this.isCust_() && lc_(row.company) !== lc_(this.AUTH!.company))) throw new Error("Site row not found. Refresh and try again.");
     const sites = await this.getSites_();
     const dup = await this.siteRow_(n);
     if (dup && dup !== row) throw new Error("That company, site and building already exist.");
     const sameSite = lc_(n.site) === lc_(o.site);
     const other = sites.find((s) => lc_(s.site) === lc_(n.site) && lc_(s.company) !== lc_(n.company) && !(sameSite && lc_(s.company) === lc_(o.company)));
-    if (other) throw new Error("Site " + other.site + " already belongs to company " + other.company + ".");
+    if (other) throw new Error(this.isCust_() ? "Site " + other.site + " is already in use. Choose another site name." : "Site " + other.site + " already belongs to customer " + other.company + ".");
     must(await this.sb.from("sites").update({ company: n.company, site: n.site, building: n.building }).eq("site", row.site).eq("building", row.building));
     /* keep one company per site */
     if (lc_(n.company) !== lc_(o.company)) {
@@ -394,8 +479,12 @@ class Api {
 
   /** Delete a Sites row only when no bin is registered against that site and building. */
   async deleteSite(pin: Any, x: Any) {
-    await this.checkPin_(pin);
+    await this.auth_(pin);
     const o = { company: cleanText_(x && x.company), site: cleanText_(x && x.site), building: cleanText_(x && x.building) };
+    if (this.isCust_()) {
+      const own = await this.siteRow_(o);
+      if (!own || lc_(own.company) !== lc_(this.AUTH!.company)) throw new Error("Site row not found. Refresh and try again.");
+    }
     if ((await this.binsUsing_(o.site, o.building)).length) throw new Error("Remove or move the bins first.");
     const row = await this.siteRow_(o);
     if (!row) throw new Error("Site row not found. Refresh and try again.");
@@ -404,9 +493,9 @@ class Api {
   }
 
   async setSiteActive(pin: Any, x: Any, active: boolean) {
-    await this.checkPin_(pin);
+    await this.auth_(pin);
     const row = await this.siteRow_({ company: cleanText_(x && x.company), site: cleanText_(x && x.site), building: cleanText_(x && x.building) });
-    if (!row) throw new Error("Site row not found. Refresh and try again.");
+    if (!row || (this.isCust_() && lc_(row.company) !== lc_(this.AUTH!.company))) throw new Error("Site row not found. Refresh and try again.");
     must(await this.sb.from("sites").update({ active: !!active }).eq("site", row.site).eq("building", row.building));
     return await this.sitesAndBins_();
   }
@@ -430,7 +519,9 @@ class Api {
    * Rows whose Bin ID already exists (or repeats in the file) are skipped with a reason.
    */
   async importBins(pin: Any, rows: Any) {
-    await this.checkPin_(pin);
+    await this.auth_(pin);
+    const cust = this.isCust_();
+    const myCo = cust ? await this.myCompanyName_() : "";
     if (!Array.isArray(rows) || !rows.length) throw new Error("No rows to import.");
     if (rows.length > 2000) throw new Error("Import up to 2000 bins at a time.");
     const skipped: Any[] = [];
@@ -447,14 +538,15 @@ class Api {
       if (existing[lc_(id)]) { skipped.push({ id: id, reason: "Bin ID already exists" }); return; }
       const stream = STREAM_ALIAS[lc_(r.stream)] || (CFG.STREAMS.indexOf(String(r.stream || "").trim()) >= 0 ? String(r.stream).trim() : "");
       if (!stream) { skipped.push({ id: id, reason: "Unknown stream" }); return; }
-      const company = cleanText_(r.company), site = cleanText_(r.site), building = cleanText_(r.building);
+      /* a customer login always imports into its own company */
+      const company = cust ? myCo : cleanText_(r.company), site = cleanText_(r.site), building = cleanText_(r.building);
       if (!site) { skipped.push({ id: id, reason: "Missing site" }); return; }
       let hit = sites.find((x) => lc_(x.site) === lc_(site) && lc_(x.building) === lc_(building));
       const siteOwner = sites.find((x) => lc_(x.site) === lc_(site));
-      if (company && siteOwner && lc_(siteOwner.company) !== lc_(company)) { skipped.push({ id: id, reason: "Site " + siteOwner.site + " belongs to company " + siteOwner.company }); return; }
+      if (company && siteOwner && lc_(siteOwner.company) !== lc_(company)) { skipped.push({ id: id, reason: cust ? "Site " + siteOwner.site + " is not available for this login" : "Site " + siteOwner.site + " belongs to customer " + siteOwner.company }); return; }
       if (!hit) {
         const co = siteOwner ? siteOwner.company : company;
-        if (!co) { skipped.push({ id: id, reason: "Missing company for a new site" }); return; }
+        if (!co) { skipped.push({ id: id, reason: "Missing customer for a new site" }); return; }
         const siteName = siteOwner ? siteOwner.site : site;
         const empty = building ? sites.find((x) => lc_(x.site) === lc_(site) && x.building === "") : null;
         if (empty) { fillEmpty.push({ company: empty.company, site: empty.site, building: building }); empty.building = building; hit = empty; }
@@ -571,9 +663,36 @@ class Api {
     return { url: d.signedUrl };
   }
 
+  /** A customer login may open only photos of its own submissions. */
+  async checkImageScope_(fileId: Any) {
+    if (!this.isCust_()) return;
+    const path = String(fileId || "");
+    if (!PHOTO_PATH_RE.test(path)) throw new Error("Not a pilot photo.");
+    /* path is limited to letters, digits, _ - / . by PHOTO_PATH_RE, so it is safe inside the or() filter */
+    const rows = await this.getSubmissions_((q) => q.or("photo1.eq." + path + ",photo2.eq." + path));
+    if (!(await this.subsMine_(rows)).length) throw new Error(NOT_ALLOWED);
+  }
+
   /* ---------- Dashboard ---------- */
   async getDashboard(pin: Any) {
-    await this.checkPin_(pin);
+    await this.auth_(pin);
+    if (this.isCust_()) {
+      /* customer: own company only; no AI key, model, usage or token fields */
+      const subs = await this.subsMine_(await this.getSubmissions_());
+      await this.addPhotoUrls_(subs);
+      subs.forEach((s) => {
+        delete s.tokensIn; delete s.tokensOut; delete s.model;
+        if (s.aiStatus !== "Done") s.aiNotes = "";
+      });
+      return {
+        bins: await this.myBins_(),
+        sites: await this.mySites_(),
+        submissions: subs,
+        pending: subs.filter((s) => s.aiStatus === "Pending").length,
+        tz: TZ,
+        catalogue: catalogue_(),
+      };
+    }
     const subs = await this.getSubmissions_();
     await this.addPhotoUrls_(subs);
     const c = await this.conf_();
@@ -634,9 +753,16 @@ class Api {
 
   /** Called from the dashboard button. Scores up to CFG.MAX_ANALYSE_PER_RUN pending rows, oldest first. */
   async analysePending(pin: Any, model: Any, retryErrors = false, ids?: string[]) {
-    await this.checkPin_(pin);
+    await this.admin_(pin);
     if (model) await this.setConf_("MODEL", String(model).trim());
     return await this.analysePendingInternal_(retryErrors, ids);
+  }
+
+  /** Called every 30 minutes by pg_cron (public.run_vision_analyse) with header x-schedule-key = config SCHEDULE_KEY. */
+  async analyseScheduled(key: Any) {
+    const want = await this.getConf_("SCHEDULE_KEY");
+    if (!want || String(key || "") !== want) throw new Error("Not allowed.");
+    return await this.analysePendingInternal_();
   }
 
   /** When ids is given (max 10), analyses exactly those submissions in any status and ignores MAX_ANALYSE_PER_RUN. */
@@ -749,7 +875,7 @@ class Api {
 
   /** Reviewer confirms or corrects a result. Corrections become examples for later prompts. */
   async reviewSubmission(pin: Any, id: Any, status: Any, reason: Any, note: Any, materials: Any) {
-    await this.checkPin_(pin);
+    await this.admin_(pin);
     const s = (await this.getSubmissions_((q) => q.eq("id", String(id || ""))))[0];
     if (!s) throw new Error("Submission not found");
     const now = new Date().toISOString();
@@ -770,7 +896,7 @@ class Api {
 
   /** Delete a submission: its row, its two photo objects and any corrections rows for it. */
   async deleteSubmission(pin: Any, id: Any) {
-    await this.checkPin_(pin);
+    await this.admin_(pin);
     const key = String(id || "");
     if (!key) throw new Error("Submission not found");
     const rows = must(await this.sb.from("submissions").select("id,photo1,photo2").eq("id", key).limit(1)) as Any[];
@@ -781,6 +907,49 @@ class Api {
     if (paths.length) { try { await this.sb.storage.from(BUCKET).remove(paths); } catch (_e) { /* object already gone: ignore */ } }
     must(await this.sb.from("corrections").delete().eq("submission_id", key));
     return { deleted: true };
+  }
+
+  /* ---------- Customer access (admin only) ---------- */
+  async listAccess(pin: Any) {
+    await this.admin_(pin);
+    const rows = must(await this.sb.from("access").select("id,company,pin,role,label,active,created").order("created", { ascending: true }).order("id", { ascending: true })) as Any[];
+    return (rows || []).map(accRow_);
+  }
+
+  /** Creates a customer login with a random unique 6-digit PIN (never the admin PIN). Returns the row with its PIN. */
+  async addAccess(pin: Any, company: Any, label: Any) {
+    await this.admin_(pin);
+    const co = cleanText_(company);
+    if (!co) throw new Error("Customer is required.");
+    const lb = String(label == null ? "" : label).trim().slice(0, 120);
+    const adminPin = (await this.getConf_("PIN")) || "1234";
+    for (let i = 0; i < 25; i++) {
+      const np = randomPin_();
+      if (np === adminPin) continue;
+      const res = await this.sb.from("access").insert({ company: co, pin: np, role: "customer", label: lb, active: true }).select("id,company,pin,role,label,active,created").single();
+      if (res.error) {
+        if (res.error.code === "23505") continue; /* PIN already taken: draw again */
+        throw new Error(res.error.message);
+      }
+      return accRow_(res.data);
+    }
+    throw new Error("Could not create a unique PIN. Try again.");
+  }
+
+  async setAccessActive(pin: Any, id: Any, active: boolean) {
+    await this.admin_(pin);
+    const n = Number(id);
+    if (!Number.isInteger(n)) throw new Error("Login not found.");
+    must(await this.sb.from("access").update({ active: !!active }).eq("id", n));
+    return await this.listAccess(pin);
+  }
+
+  async deleteAccess(pin: Any, id: Any) {
+    await this.admin_(pin);
+    const n = Number(id);
+    if (!Number.isInteger(n)) throw new Error("Login not found.");
+    must(await this.sb.from("access").delete().eq("id", n));
+    return await this.listAccess(pin);
   }
 
   /** Last n corrections, oldest of them first (same order as the last n rows of the Corrections tab). */
@@ -849,7 +1018,7 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const data = await new Api().api_(p.action, p);
+    const data = await new Api().api_(p.action, p, { scheduleKey: req.headers.get("x-schedule-key") || "" });
     return json_({ ok: true, data: data });
   } catch (err) {
     if (err instanceof UnknownAction) return json_({ ok: false, error: "Unknown action" });

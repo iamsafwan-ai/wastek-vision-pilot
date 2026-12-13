@@ -32,6 +32,9 @@
   .qrcard .brand { display:flex; flex-direction:column; align-items:center; gap:4px; margin-top:10px; } .qrcard .brand .bw { width:40%; height:auto; display:block; } .qrcard .brand .pb { font-size:12px; color:#8A8A8A; margin-top:2px; } .qrcard .brand .bf { width:18%; height:auto; display:block; }
   .caphd .cap-wm { height:24px; width:auto; display:block; }
   .logo span { color:var(--green); }
+  .logo-co { font-size:12px; color:var(--subtle); padding:2px 10px 0; line-height:1.3; }
+  .pinshow { background:var(--tint); border:1px solid var(--green); border-radius:8px; padding:14px 16px; margin-top:12px; }
+  .pinshow .pv { font-family:Montserrat, Arial, sans-serif; font-size:28px; font-weight:700; letter-spacing:4px; color:var(--ink); }
   .logo-sub { font-size:12px; color:var(--subtle); padding:0 10px 16px; border-bottom:1px solid var(--line); margin-bottom:12px; }
   .side nav { display:flex; flex-direction:column; gap:2px; }
   .side nav a { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; color:var(--body); text-decoration:none; font-size:14px; }
@@ -266,7 +269,7 @@
   const h = location.hash || '';
   /* capture link: #bin=ID&s=site&b=building&f=floor&l=location&st=stream code (older links carry only #bin=ID) */
   const HP = new URLSearchParams(h.startsWith('#bin=') ? h.slice(1) : '');
-  const ROUTES = { '#comp': 'comp', '#materials': 'materials', '#queue': 'queue', '#bins': 'bins', '#library': 'library', '#config': 'config', '#how': 'how' };
+  const ROUTES = { '#comp': 'comp', '#materials': 'materials', '#queue': 'queue', '#bins': 'bins', '#library': 'library', '#config': 'config', '#how': 'how', '#setup': 'setup' };
   const APP = {
     view: h.startsWith('#bin=') ? 'capture' : 'admin',
     binId: HP.get('bin') || '',
@@ -305,7 +308,12 @@ const call = (fn, ...a) => ({
   deleteSite: () => api('deleteSite', { pin: a[0], site: a[1] }),
   setSiteActive: () => api('setSiteActive', { pin: a[0], site: a[1], active: a[2] }),
   deleteSubmission: () => api('deleteSubmission', { pin: a[0], id: a[1] }),
-  importBins: () => api('importBins', { pin: a[0], rows: a[1] })
+  importBins: () => api('importBins', { pin: a[0], rows: a[1] }),
+  login: () => api('login', { pin: a[0] }),
+  listAccess: () => api('listAccess', { pin: a[0] }),
+  addAccess: () => api('addAccess', { pin: a[0], company: a[1], label: a[2] }),
+  setAccessActive: () => api('setAccessActive', { pin: a[0], id: a[1], active: a[2] }),
+  deleteAccess: () => api('deleteAccess', { pin: a[0], id: a[1] })
 }[fn]());
 const link = q => APP.url + (q ? '#' + q : '');
 /* short stream codes for the QR link */
@@ -337,7 +345,15 @@ const pct = v => (v === null || v === undefined || isNaN(v)) ? 'n/a' : (Math.rou
 function closeModal(){ $('#modal').classList.remove('on'); }
 function openModal(html){ $('#modalBox').innerHTML = html; $('#modal').classList.add('on'); }
 const LS = { get(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }, del(k){ try { localStorage.removeItem(k); } catch (e) {} } };
-let PIN = LS.get('wv_pin') || '';
+/* login kept under the old key wv_pin as JSON {pin, role, company}; an older plain PIN value is read as a PIN whose role is looked up again */
+function readAuth(){
+  const v = LS.get('wv_pin'); if (!v) return { pin: '', role: '', company: '' };
+  try { const o = JSON.parse(v); if (o && typeof o === 'object' && o.pin) return { pin: String(o.pin), role: String(o.role || ''), company: String(o.company || '') }; } catch (e) {}
+  return { pin: v, role: '', company: '' };
+}
+let PIN = readAuth().pin, ROLE = readAuth().role, COMPANY = readAuth().company;
+function saveAuth(){ LS.set('wv_pin', JSON.stringify({ pin: PIN, role: ROLE, company: COMPANY })); }
+const isCust = () => ROLE === 'customer';
 /* rating scales from the WASTEK Vision deck: general waste 10/25/50, recyclables and food 5/10/20 */
 function thresholds(stream){ return stream === 'General waste' ? [10, 25, 50] : [5, 10, 20]; }
 function band(v, stream){ if (v === null || v === undefined || isNaN(v)) return 'NA'; const t = thresholds(stream); return v <= t[0] ? 'GREEN' : v <= t[1] ? 'YELLOW' : v <= t[2] ? 'AMBER' : 'RED'; }
@@ -357,6 +373,7 @@ const ICON = {
   bins: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>',
   library: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14zM20 17v4H6.5A2.5 2.5 0 0 1 4 18.5"/></svg>',
   config: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  setup: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01"/></svg>',
   how: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg>',
   cam: '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>'
 };
@@ -515,20 +532,42 @@ async function submit(){
 let D = null, IMG = {}, CH = {}, PAGE = ROUTES[h] || 'comp', F = { period: '30', from: '', to: '', company: '', site: '', building: '', floor: '', stream: '', bin: '' };
 let REQ = 0, RENDERED_BINS = null, RENDERED_SITES = null, AIMSG = '';
 const PAGES = [['comp', 'Composition and Contamination'], ['materials', 'Materials and diversion'], ['queue', 'Inspection Queue'], ['bins', 'Bins and QR cards'], ['library', 'Material library'], ['config', 'Configuration'], ['how', 'How it works']];
+/* customer logins: results pages, their own sites and bins (Setup), and How it works */
+const CUST_PAGES = [['comp', 'Composition and Contamination'], ['materials', 'Materials and diversion'], ['setup', 'Setup'], ['how', 'How it works']];
+const CUST_REDIRECT = { bins: 'setup', config: 'setup', queue: 'comp', library: 'comp' };
+/* keeps PAGE inside the pages of the current login; the address bar follows without a hashchange */
+function fixRoute(){
+  let to = '';
+  if (isCust()) { if (!CUST_PAGES.some(p => p[0] === PAGE)) to = CUST_REDIRECT[PAGE] || 'comp'; }
+  else if (PAGE === 'setup') to = 'bins';
+  if (!to) return;
+  PAGE = to;
+  try { history.replaceState(null, '', '#' + to); } catch (e) {}
+}
 function shell(){
   if (!$('.app')) {
     $('#root').innerHTML = `<div class="app">
-      <aside class="side">${LOGO}<div class="logo-sub">${TAGLINE}</div>
-        <nav>${PAGES.map(([k, t]) => `<a href="#${k}" data-p="${k}">${ICON[k]}<span>${t}</span></a>`).join('')}</nav>
+      <aside class="side">${LOGO}${isCust() && COMPANY ? `<div class="logo-co">${esc(COMPANY)}</div>` : ''}<div class="logo-sub">${TAGLINE}</div>
+        <nav>${(isCust() ? CUST_PAGES : PAGES).map(([k, t]) => `<a href="#${k}" data-p="${k}">${ICON[k]}<span>${t}</span></a>`).join('')}</nav>
       <div style="flex:1"></div><div class="powered"><div class="faint" style="padding:0 10px 2px;font-size:11px">Powered by</div>${FARNEK}</div></aside>
       <main id="main"></main></div>`;
   }
   [...document.querySelectorAll('.side nav a')].forEach(a => a.classList.toggle('on', a.dataset.p === PAGE));
 }
 function pinCard(msg){
-  $('#root').innerHTML = `<div class="pinwrap"><div class="pinbox">${LOGO}<div class="logo-sub">${TAGLINE}</div>
+  $('#root').innerHTML = `<div class="pinwrap"><div class="pinbox" id="pinBox">${LOGO}<div class="logo-sub">${TAGLINE}</div>
     <h2>${esc(msg)}</h2><input type="password" id="pinIn" placeholder="PIN" inputmode="numeric" autocomplete="current-password"><button class="btn" id="pinGo">Continue</button></div></div>`;
-  $('#pinGo').onclick = () => { PIN = $('#pinIn').value.trim(); if (!PIN) return; LS.set('wv_pin', PIN); renderAdmin(true); };
+  $('#pinGo').onclick = async () => {
+    const pin = $('#pinIn').value.trim(); if (!pin) return;
+    const btn = $('#pinGo'); btn.disabled = true; btn.textContent = 'Checking...';
+    let r;
+    try { r = await call('login', pin); }
+    catch (e) { btn.disabled = false; btn.textContent = 'Continue'; $('#pinBox h2').textContent = /PIN/.test(e.message) ? 'Wrong PIN, try again' : e.message; return; }
+    /* a new login never shows data cached for another login */
+    PIN = pin; ROLE = r.role || ''; COMPANY = r.company || ''; saveAuth();
+    clearCache(); D = null; RENDERED_BINS = null; REQ++;
+    renderAdmin(true);
+  };
   $('#pinIn').onkeydown = e => { if (e.key === 'Enter') $('#pinGo').click(); };
   $('#pinIn').focus();
 }
@@ -543,8 +582,9 @@ function setUpd(state, text){
 }
 const loadingCard = () => '<div class="card"><span class="spin"></span> Loading...</div>';
 function renderPage(){
+  fixRoute();
   shell();
-  if (PAGE === 'bins') {
+  if (PAGE === 'bins' || PAGE === 'setup') {
     /* never wait for the API when a cached bin list exists */
     const cb = readCache('wvp_bins');
     if (Array.isArray(cb)) { renderBins(cb); return; }
@@ -558,6 +598,14 @@ function renderPage(){
 /* Show cached data at once, then refresh from the API in the background. */
 async function renderAdmin(reload){
   if (!PIN) { pinCard('Enter PIN'); return; }
+  if (!ROLE) {
+    /* PIN saved by an older version of this page: look up its role once */
+    try { const r = await call('login', PIN); ROLE = r.role || ''; COMPANY = r.company || ''; saveAuth(); }
+    catch (e) {
+      if (/PIN/.test(e.message)) { PIN = ''; LS.del('wv_pin'); clearCache(); D = null; pinCard('Enter PIN'); return; }
+      $('#root').innerHTML = `<div class="pinwrap"><div class="err">${esc(e.message)}</div></div>`; return;
+    }
+  }
   if (!D) { const c = readCache('wvp_dash'); if (c && Array.isArray(c.bins) && Array.isArray(c.submissions)) D = c; }
   renderPage();
   if (reload === false && D) return;
@@ -570,7 +618,7 @@ async function refresh(){
   catch (e) {
     if (my !== REQ) return;
     setUpd(false);
-    if (/PIN/.test(e.message)) { PIN = ''; LS.del('wv_pin'); clearCache(); D = null; RENDERED_BINS = null; pinCard('Wrong PIN, try again'); return; }
+    if (/PIN/.test(e.message)) { PIN = ''; ROLE = ''; COMPANY = ''; LS.del('wv_pin'); clearCache(); D = null; RENDERED_BINS = null; pinCard('Wrong PIN, try again'); return; }
     if (!D && PAGE !== 'how' && !(PAGE === 'bins' && RENDERED_BINS)) $('#main').innerHTML = `<div class="err">${esc(e.message)}</div>`;
     else setUpd('bad', 'Could not update: ' + e.message);
     return;
@@ -581,8 +629,8 @@ async function refresh(){
   D = nd;
   LS.set('wvp_dash', after); LS.set('wvp_bins', binsJson);
   if (PAGE === 'how') return;
-  if (PAGE === 'bins') { if (binsJson !== RENDERED_BINS || JSON.stringify(SITES()) !== RENDERED_SITES) renderBins(D.bins); return; }
-  if (PAGE === 'config' && $('#cfgPage')) { $('#cfgStatus').innerHTML = cfgStatus(); renderSitesTable(); return; }
+  if (PAGE === 'bins' || PAGE === 'setup') { if (binsJson !== RENDERED_BINS || JSON.stringify(SITES()) !== RENDERED_SITES) renderBins(D.bins); if (PAGE === 'setup') renderSitesTable(); return; }
+  if (PAGE === 'config' && $('#cfgPage')) { $('#cfgStatus').innerHTML = cfgStatus(); renderSitesTable(); loadAccess(); return; }
   if (before !== after || !$('#main') || /Loading/.test($('#main').textContent)) renderPage();
 }
 
@@ -648,7 +696,7 @@ function filterBar(){
   const opt = (k, list, label) => `<option value="">All</option>${list.map(v => `<option value="${esc(v)}" ${F[k] === v ? 'selected' : ''}>${esc(label ? label(v) : v)}</option>`).join('')}`;
   const custom = F.period === 'custom';
   return `<div class="filters noprint">
-    <div class="fld"><label>Company</label><select onchange="setF('company',this.value)">${opt('company', companies())}</select></div>
+    ${isCust() ? '' : `<div class="fld"><label>Customer</label><select onchange="setF('company',this.value)">${opt('company', companies())}</select></div>`}
     <div class="fld"><label>Site</label><select onchange="setF('site',this.value)">${opt('site', sites())}</select></div>
     <div class="fld"><label>Building</label><select onchange="setF('building',this.value)">${opt('building', buildings())}</select></div>
     <div class="fld"><label>Floor</label><select onchange="setF('floor',this.value)">${opt('floor', floors())}</select></div>
@@ -672,6 +720,7 @@ function agg(subs){
 /* trend: this period vs previous equal period; flat when the previous period has no scored data */
 function trendArrow(now, prev){ if (prev === undefined || prev === null) return '<span class="flat" title="No data in previous period">→</span>'; const d = now - prev; return Math.abs(d) < 0.5 ? '<span class="flat" title="No change">→</span>' : d > 0 ? '<span class="up" title="Up vs previous period">↑</span>' : '<span class="down" title="Down vs previous period">↓</span>'; }
 function aiBar(){
+  if (isCust()) return ''; /* scoring and usage are managed by the WASTEK team */
   const pending = D.submissions.filter(s => s.aiStatus === 'Pending').length; const errs = D.submissions.filter(s => s.aiStatus === 'Error').length;
   const u = D.usage || { scored: 0, tokensIn: 0, tokensOut: 0 };
   /* key and model are set on the Configuration page */
@@ -714,8 +763,8 @@ function renderComp(){
     ${matStrip(subs)}
     ${aiBar()}
     <div class="cards3">${cards}</div>
-    <div class="card"><div class="rowhead"><h2 style="margin:0">Out-of-place rate by month, per stream</h2><span class="faint">${F.period === 'custom' ? 'Months in the custom range' : 'Up to 12 months'} · company, site, building, floor, stream and bin filters apply</span></div><div style="height:10px"></div><div id="chartWrap"><div class="chartbox"><canvas id="c1"></canvas></div></div></div>
-    <div class="card"><h2>Composition by bin</h2><div class="wrap"><table><thead><tr><th>Company</th><th>Site</th><th>Building</th><th>Bin</th><th>Floor</th><th>Stream</th><th>Inspections</th><th>Out-of-place rate</th><th>Band</th><th>Top out-of-place material</th></tr></thead><tbody>${byBin || '<tr><td colspan="10" class="empty">No active bins</td></tr>'}</tbody></table></div></div>
+    <div class="card"><div class="rowhead"><h2 style="margin:0">Out-of-place rate by month, per stream</h2><span class="faint">${F.period === 'custom' ? 'Months in the custom range' : 'Up to 12 months'} · ${isCust() ? '' : 'customer, '}site, building, floor, stream and bin filters apply</span></div><div style="height:10px"></div><div id="chartWrap"><div class="chartbox"><canvas id="c1"></canvas></div></div></div>
+    <div class="card"><h2>Composition by bin</h2><div class="wrap"><table><thead><tr><th>Customer</th><th>Site</th><th>Building</th><th>Bin</th><th>Floor</th><th>Stream</th><th>Inspections</th><th>Out-of-place rate</th><th>Band</th><th>Top out-of-place material</th></tr></thead><tbody>${byBin || '<tr><td colspan="10" class="empty">No active bins</td></tr>'}</tbody></table></div></div>
     <div class="foot">Shares are estimates by apparent volume from photos. Weights come from WASTEK scales.</div>`;
   trendChart(streams);
 }
@@ -970,7 +1019,7 @@ async function detail(id){
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="band ${b}" style="font-size:13px;padding:6px 12px">${b}</span><span class="mont" style="font-size:18px;font-weight:700;color:var(--ink)">Out-of-place ${pct(s.contamination)}</span><span class="subtle">· fill (AI) ${pct(s.fillAi)} · confidence ${esc(s.confidence)}</span></div>
       <table style="margin-top:12px"><thead><tr><th>Material</th><th>Share</th><th>Belongs in ${esc(sname(s.stream))}</th></tr></thead><tbody>${(s.materials || []).map(x => `<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${colorFor(x.material)};margin-right:8px"></i>${esc(x.material)}</td><td>${esc(x.share_pct)}%</td><td>${x.belongs ? 'Yes' : '<b style="color:var(--red)">No, out-of-place</b>'}</td></tr>`).join('')}</tbody></table>
       ${s.aiNotes ? `<p class="subtle">${esc(s.aiNotes)}</p>` : ''}
-      <div class="revbox">
+      ${isCust() ? (s.reviewStatus ? `<p class="subtle">Reviewed by the WASTEK team: ${esc(s.reviewStatus)}</p>` : '') : `<div class="revbox">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h3 style="margin:0">Reviewer check ${s.reviewStatus ? bandPill(s.reviewStatus === 'Confirmed' ? 'GREEN' : 'AMBER', s.reviewStatus) : ''}</h3>
           <div style="display:flex;gap:8px"><button class="btn sm" onclick="review('${esc(s.id)}','confirmed')">Confirm AI result</button><button class="btn sec sm" onclick="$('#corr').style.display='block'">Correct</button><button class="btn sec sm" onclick="analyseIds(['${esc(s.id)}'])">Re-analyse</button></div></div>
         <div id="corr" style="display:none;margin-top:6px">
@@ -980,8 +1029,8 @@ async function detail(id){
           <label>Note (optional)</label><input type="text" id="r_note">
           <div style="height:10px"></div><div id="r_msg"></div><button class="btn sm" onclick="review('${esc(s.id)}','corrected')">Save correction</button>
         </div>
-      </div>` : `<p class="subtle">AI status: ${esc(s.aiStatus)}${s.aiNotes ? ' · ' + esc(s.aiNotes) : ''}</p><div style="display:flex;gap:8px"><button class="btn sec sm" onclick="analyseIds(['${esc(s.id)}'])">Re-analyse</button></div>`}
-    <div id="delBox" style="margin-top:16px;padding-top:12px;border-top:1px solid #E6E6E6"><button class="btn sec sm" style="color:#C8382E" onclick="askDeleteSub('${esc(s.id)}')">Delete this inspection</button></div>`);
+      </div>`}` : isCust() ? `<p class="subtle">${s.aiStatus === 'Pending' ? 'Waiting to be scored. Pending inspections are scored automatically every 30 minutes.' : 'Status: ' + esc(s.aiStatus) + '. The WASTEK team is checking this inspection.'}</p>` : `<p class="subtle">AI status: ${esc(s.aiStatus)}${s.aiNotes ? ' · ' + esc(s.aiNotes) : ''}</p><div style="display:flex;gap:8px"><button class="btn sec sm" onclick="analyseIds(['${esc(s.id)}'])">Re-analyse</button></div>`}
+    ${isCust() ? '' : `<div id="delBox" style="margin-top:16px;padding-top:12px;border-top:1px solid #E6E6E6"><button class="btn sec sm" style="color:#C8382E" onclick="askDeleteSub('${esc(s.id)}')">Delete this inspection</button></div>`}`);
   setPhoto($('#d1'), s.photo1, s.photo1Url); setPhoto($('#d2'), s.photo2, s.photo2Url);
 }
 function delPanel(id){
@@ -1073,22 +1122,99 @@ function cfgStatus(){
     ['Material library', (D.catalogue || []).length + ' items'],
     ['API endpoint', endpointLabel()]
   ];
-  return `<table class="kv"><tbody>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</tbody></table>`;
+  return `<table class="kv"><tbody>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</tbody></table>
+    <p class="faint" style="margin:10px 0 0">Pending inspections are scored automatically every 30 minutes. The Analyse buttons on Composition and Contamination and on Inspection Queue still score on demand.</p>`;
 }
-function renderConfig(){
-  $('#main').innerHTML = `<div id="cfgPage">
-    <div class="phead"><h1>Configuration</h1><div class="sub">Companies, sites and buildings, AI connection, access PIN and data stored on this device</div></div>
-    <div class="card"><h2>Companies, sites and buildings</h2>
+/* Sites and buildings section: Configuration (admin, with Customer) and Setup (customer, Customer fixed to their company) */
+function sitesSection(){
+  const cust = isCust();
+  return `<div class="card"><h2>${cust ? 'Sites and buildings' : 'Customers, sites and buildings'}</h2>
       <p class="subtle" style="margin-top:0">One row per building. Bins are registered against a site and building.</p>
       <div id="sitesDl"></div>
       <div class="addgrid">
-        <div class="fld"><label>Company</label><input type="text" id="st_company" list="dl_company" placeholder="Company name"></div>
+        ${cust ? '' : '<div class="fld"><label>Customer</label><input type="text" id="st_company" list="dl_company" placeholder="Customer name"></div>'}
         <div class="fld"><label>Site</label><input type="text" id="st_site" list="dl_csite" placeholder="Site name"></div>
         <div class="fld"><label>Building</label><input type="text" id="st_building" placeholder="Building name"></div>
         <div class="fld"><button class="btn" id="st_add" onclick="addSiteRow()">Add</button></div>
-      </div><div id="st_msg" style="margin-top:10px"></div>
+      </div>
+      <p class="faint" style="margin:8px 0 0">${cust ? '' : 'Customer = the contract (for example du). '}Site = a property (for example du HQ). Building = a building on that site; use the same name as the site if there is only one.</p>
+      <div id="st_msg" style="margin-top:10px"></div>
       <div style="height:12px"></div><div class="wrap" id="sitesTable"></div>
+    </div>`;
+}
+/* ---------- Customer access (admin only) ---------- */
+let ACC = null, ACC_NEW = null;
+async function loadAccess(){
+  try { ACC = await call('listAccess', PIN); }
+  catch (e) { if ($('#accTable')) $('#accTable').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  renderAccess();
+}
+function accessSection(){
+  return `<div class="card"><h2>Customer access</h2>
+    <p class="subtle" style="margin-top:0">Each customer gets its own PIN. It opens the results pages and Setup (sites, buildings, bins and QR cards) for that customer only. Inspection Queue, Material library and Configuration stay with the WASTEK team.</p>
+    <datalist id="dl_acc_company"></datalist>
+    <div class="addgrid">
+      <div class="fld"><label>Customer</label><input type="text" id="ac_company" list="dl_acc_company" placeholder="Choose or type a customer"></div>
+      <div class="fld"><label>Label</label><input type="text" id="ac_label" placeholder="e.g. du facilities team"></div>
+      <div class="fld"><button class="btn" id="ac_add" onclick="addAccessRow()">Add</button></div>
     </div>
+    <div id="ac_msg" style="margin-top:10px"></div>
+    <div style="height:12px"></div><div class="wrap" id="accTable"><p class="faint"><span class="spin" style="width:12px;height:12px;border-width:2px"></span> Loading...</p></div>
+  </div>`;
+}
+function renderAccess(){
+  const dl = $('#dl_acc_company');
+  if (dl) dl.innerHTML = companies().map(v => `<option value="${esc(v)}"></option>`).join('');
+  if (!$('#accTable') || !Array.isArray(ACC)) return;
+  $('#accTable').innerHTML = `<table><thead><tr><th>Customer</th><th>Label</th><th>PIN</th><th>Status</th><th></th><th></th></tr></thead><tbody>${ACC.map(a => `<tr><td>${esc(a.company)}</td><td>${esc(a.label)}</td><td style="font-family:Montserrat, Arial, sans-serif;font-weight:700;letter-spacing:2px">${esc(a.pin)}</td>
+    <td>${a.active ? '<span class="pill-on">Active</span>' : '<span class="pill-off">Inactive</span>'}</td>
+    <td><button class="btn sec sm" onclick="toggleAccess(${Number(a.id)},${a.active ? 'false' : 'true'})">${a.active ? 'Deactivate' : 'Activate'}</button></td>
+    <td><button class="btn sec sm" onclick="deleteAccessConfirm(${Number(a.id)})">Delete</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">No customer logins yet.</td></tr>'}</tbody></table>`;
+}
+async function addAccessRow(){
+  const company = $('#ac_company').value.trim(), label = $('#ac_label').value.trim();
+  $('#ac_msg').innerHTML = '';
+  if (!company) { $('#ac_msg').innerHTML = '<div class="err">Customer is required.</div>'; return; }
+  const btn = $('#ac_add'); btn.disabled = true;
+  try {
+    const r = await call('addAccess', PIN, company, label);
+    ACC_NEW = r; $('#ac_label').value = '';
+    $('#ac_msg').innerHTML = `<div class="pinshow"><div class="faint">New PIN for ${esc(r.company)}${r.label ? ' · ' + esc(r.label) : ''}</div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:4px 0 6px"><span class="pv" id="ac_pin">${esc(r.pin)}</span><button class="btn sec sm" onclick="copyPin()">Copy</button><span id="ac_copied" class="okmsg" style="margin:0"></span></div>
+      <div style="font-size:13px;color:var(--ink)">Share this PIN with the customer. It opens Setup (sites, buildings, bins and QR cards) plus the results pages for this customer only.</div></div>`;
+    loadAccess();
+  } catch (e) { pinFail(e); $('#ac_msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  btn.disabled = false;
+}
+function copyPin(){
+  const v = ACC_NEW ? ACC_NEW.pin : ''; if (!v) return;
+  const done = () => { if ($('#ac_copied')) $('#ac_copied').textContent = 'Copied.'; };
+  const fallback = () => { const t = document.createElement('textarea'); t.value = v; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) {} t.remove(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, fallback); else fallback();
+}
+async function toggleAccess(id, active){
+  setUpd('busy');
+  try { ACC = await call('setAccessActive', PIN, id, active); setUpd(false); renderAccess(); }
+  catch (e) { pinFail(e); setUpd('bad', e.message); }
+}
+function deleteAccessConfirm(id){
+  const a = (ACC || []).find(x => Number(x.id) === id); if (!a) return;
+  openModal(`<div style="max-width:520px"><h2>Delete this customer login?</h2>
+    <p class="subtle">${esc(joinDot([a.company, a.label]))} · PIN ${esc(a.pin)}</p>
+    <p>The PIN stops working at once. Sites, bins and inspections are not changed.</p>
+    <div id="ax_msg" style="margin-bottom:10px"></div>
+    <button class="btn" id="ax_go" style="background:var(--red)" onclick="doDeleteAccess(${Number(a.id)})">Delete</button> <button class="btn sec" onclick="closeModal()">Cancel</button></div>`);
+}
+async function doDeleteAccess(id){
+  const btn = $('#ax_go'); btn.disabled = true; $('#ax_msg').innerHTML = '';
+  try { ACC = await call('deleteAccess', PIN, id); closeModal(); renderAccess(); }
+  catch (e) { pinFail(e); $('#ax_msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; btn.disabled = false; }
+}
+function renderConfig(){
+  $('#main').innerHTML = `<div id="cfgPage">
+    <div class="phead"><h1>Configuration</h1><div class="sub">Customer access, customers, sites and buildings, AI connection, access PIN and data stored on this device</div></div>
+    ${accessSection()}
+    ${sitesSection()}
     <div class="cfg">
       <div class="card"><h2>Status</h2><div id="cfgStatus">${cfgStatus()}</div></div>
       <div class="card"><h2>Connect Claude</h2>
@@ -1107,32 +1233,38 @@ function renderConfig(){
         <div id="c_msg"></div><button class="btn sec" onclick="clearDeviceCache()">Clear cached data on this device</button>
       </div>
     </div></div>`;
-  RENDERED_SITES = null; renderSitesTable();
+  RENDERED_STABLE = null; renderSitesTable();
+  if (Array.isArray(ACC)) renderAccess();
+  loadAccess();
 }
 /* sites table and datalists; redrawn only when the list changes, so the add form keeps what is typed */
+let RENDERED_STABLE = null;
 function renderSitesTable(){
+  if ($('#sitesTable') && !(D && Array.isArray(D.sites))) { $('#sitesTable').innerHTML = '<p class="faint"><span class="spin" style="width:12px;height:12px;border-width:2px"></span> Loading sites...</p>'; RENDERED_STABLE = null; return; }
   const list = SITES(), json = JSON.stringify(list);
-  if (!$('#sitesTable') || json === RENDERED_SITES) return;
-  RENDERED_SITES = json;
+  if (!$('#sitesTable') || json === RENDERED_STABLE) return;
+  RENDERED_STABLE = json;
+  const cust = isCust();
   const dl = (id, vals) => `<datalist id="${id}">${uniq(vals).map(v => `<option value="${esc(v)}"></option>`).join('')}</datalist>`;
   $('#sitesDl').innerHTML = dl('dl_company', list.map(x => x.company)) + dl('dl_csite', list.map(x => x.site));
   const rows = list.slice().sort((a, b) => (a.company + '|' + a.site + '|' + a.building).localeCompare(b.company + '|' + b.site + '|' + b.building, undefined, { numeric: true }));
-  $('#sitesTable').innerHTML = `<table><thead><tr><th>Company</th><th>Site</th><th>Building</th><th>Status</th><th>Edit</th><th>Delete</th></tr></thead><tbody>${rows.map(x => { const i = list.indexOf(x); return `<tr><td>${esc(x.company)}</td><td>${esc(x.site)}</td><td>${x.building ? esc(x.building) : '<span class="faint">No building yet</span>'}</td>
+  $('#sitesTable').innerHTML = `<table><thead><tr>${cust ? '' : '<th>Customer</th>'}<th>Site</th><th>Building</th><th>Status</th><th>Edit</th><th>Delete</th></tr></thead><tbody>${rows.map(x => { const i = list.indexOf(x); return `<tr>${cust ? '' : `<td>${esc(x.company)}</td>`}<td>${esc(x.site)}</td><td>${x.building ? esc(x.building) : '<span class="faint">No building yet</span>'}</td>
     <td style="white-space:nowrap">${x.active ? '<span class="pill-on">Active</span>' : '<span class="pill-off">Inactive</span>'} <button class="btn sec sm" onclick="toggleSite(${i})">${x.active ? 'Deactivate' : 'Activate'}</button></td>
-    <td><button class="btn sec sm" onclick="editSiteForm(${i})">Edit</button></td><td><button class="btn sec sm" onclick="deleteSiteConfirm(${i})">Delete</button></td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">No sites yet. Add the first company, site and building above.</td></tr>'}</tbody></table>`;
+    <td><button class="btn sec sm" onclick="editSiteForm(${i})">Edit</button></td><td><button class="btn sec sm" onclick="deleteSiteConfirm(${i})">Delete</button></td></tr>`; }).join('') || `<tr><td colspan="${cust ? 5 : 6}" class="empty">${cust ? 'No sites yet. Add the first site and building above.' : 'No sites yet. Add the first customer, site and building above.'}</td></tr>`}</tbody></table>`;
 }
 const siteKey = x => ({ company: x.company, site: x.site, building: x.building });
 /* a site change returns {sites, bins}: cache, redraw, then refresh in the background */
 function applySites(r){
   if (D) { D.sites = r.sites || []; if (Array.isArray(r.bins)) D.bins = r.bins; LS.set('wvp_dash', JSON.stringify(D)); if (Array.isArray(r.bins)) LS.set('wvp_bins', JSON.stringify(r.bins)); }
-  if (PAGE === 'config') renderSitesTable();
-  if (PAGE === 'bins' && D) renderBins(D.bins);
+  if (PAGE === 'config' || PAGE === 'setup') renderSitesTable();
+  if ((PAGE === 'bins' || PAGE === 'setup') && D) renderBins(D.bins);
   refresh();
 }
 async function addSiteRow(){
-  const x = { company: $('#st_company').value.trim(), site: $('#st_site').value.trim(), building: $('#st_building').value.trim() };
+  /* a customer login always adds to its own company (the server enforces it too) */
+  const x = { company: isCust() ? COMPANY : $('#st_company').value.trim(), site: $('#st_site').value.trim(), building: $('#st_building').value.trim() };
   $('#st_msg').innerHTML = '';
-  if (!x.company || !x.site) { $('#st_msg').innerHTML = '<div class="err">Company and site are required.</div>'; return; }
+  if (!x.company || !x.site) { $('#st_msg').innerHTML = `<div class="err">${isCust() ? 'Site is required.' : 'Customer and site are required.'}</div>`; return; }
   const btn = $('#st_add'); btn.disabled = true;
   try { const r = await call('addSite', PIN, x); $('#st_building').value = ''; $('#st_msg').innerHTML = '<p class="okmsg" style="margin-top:0">Added.</p>'; applySites(r); }
   catch (e) { pinFail(e); $('#st_msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
@@ -1147,8 +1279,8 @@ async function toggleSite(i){
 function editSiteForm(i){
   const x = SITES()[i]; if (!x) return;
   openModal(`<div style="max-width:560px"><div class="mhd"><h2 style="margin:0">Edit site row</h2><button class="btn sec sm" onclick="closeModal()">Close</button></div>
-    <p class="faint" style="margin-top:0">Bins registered against this site and building move to the new names. A new company applies to every building of the site.</p>
-    <div class="g2"><div class="fld"><label>Company</label><input type="text" id="se_company" list="dl_company" value="${esc(x.company)}"></div>
+    <p class="faint" style="margin-top:0">Bins registered against this site and building move to the new names.${isCust() ? '' : ' A new customer applies to every building of the site.'}</p>
+    <div class="g2">${isCust() ? '' : `<div class="fld"><label>Customer</label><input type="text" id="se_company" list="dl_company" value="${esc(x.company)}"></div>`}
       <div class="fld"><label>Site</label><input type="text" id="se_site" list="dl_csite" value="${esc(x.site)}"></div>
       <div class="fld"><label>Building</label><input type="text" id="se_building" value="${esc(x.building)}"></div></div>
     <div style="height:14px"></div><div id="se_msg" style="margin-bottom:10px"></div>
@@ -1156,8 +1288,8 @@ function editSiteForm(i){
 }
 async function saveSiteEdit(i){
   const x = SITES()[i]; if (!x) return;
-  const n = { company: $('#se_company').value.trim(), site: $('#se_site').value.trim(), building: $('#se_building').value.trim() };
-  if (!n.company || !n.site) { $('#se_msg').innerHTML = '<div class="err">Company and site are required.</div>'; return; }
+  const n = { company: isCust() ? x.company : $('#se_company').value.trim(), site: $('#se_site').value.trim(), building: $('#se_building').value.trim() };
+  if (!n.company || !n.site) { $('#se_msg').innerHTML = `<div class="err">${isCust() ? 'Site is required.' : 'Customer and site are required.'}</div>`; return; }
   const btn = $('#se_save'); btn.disabled = true; $('#se_msg').innerHTML = '';
   try { const r = await call('editSite', PIN, siteKey(x), n); closeModal(); applySites(r); }
   catch (e) { pinFail(e); $('#se_msg').innerHTML = `<div class="err">${esc(e.message)}</div>`; btn.disabled = false; }
@@ -1213,19 +1345,26 @@ function renderBins(bins){
   const lastSite = activeSites.includes(lastSite0) ? lastSite0 : (activeSites[0] || '');
   const lastBuilding = LS.get('wvp_last_building') || '';
   const dl = (id, list) => `<datalist id="${id}">${uniq(list).map(v => `<option value="${esc(v)}"></option>`).join('')}</datalist>`;
-  $('#main').innerHTML = `
-    <div class="phead noprint"><h1>Bins and QR cards</h1><div class="sub">Register bins by site and building, and print one QR card per bin</div></div>
+  const cust = isCust(), setup = PAGE === 'setup';
+  /* Setup (customer): Sites and buildings on top, built once so the add form keeps what is typed; bins below */
+  if (setup && !$('#binsArea')) {
+    $('#main').innerHTML = `<div class="noprint"><div class="phead"><h1>Setup</h1><div class="sub">Your sites and buildings, bins and QR cards</div></div>${sitesSection()}</div><div id="binsArea"></div>`;
+    RENDERED_STABLE = null; renderSitesTable();
+  }
+  const where = cust ? 'Sites and buildings above' : '<a href="#config">Configuration</a>';
+  (setup ? $('#binsArea') : $('#main')).innerHTML = `
+    <div class="phead noprint">${setup ? '<h2 style="font-size:22px;margin:8px 0 0">Bins and QR cards</h2>' : '<h1>Bins and QR cards</h1>'}<div class="sub">Register bins by site and building, and print one QR card per bin</div></div>
     ${dl('dl_floor', bins.map(b => b.floor))}
     <div class="card noprint">
       <div class="rowhead"><h2 style="margin:0">Import bins from Excel</h2>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><a href="#" onclick="dlTemplate();return false">Download template</a>
           <label class="btn sec sm" style="margin:0">Import from Excel<input type="file" id="imp_file" accept=".xlsx,.csv" style="display:none" onchange="importFile(this)"></label></div></div>
-      <p class="faint" style="margin:8px 0 0">Columns: Bin ID, Company, Site, Building, Floor, Location, Stream (header row, any order). Missing companies, sites and buildings are added to Configuration.</p>
+      <p class="faint" style="margin:8px 0 0">${cust ? 'Columns: Bin ID, Site, Building, Floor, Location, Stream (header row, any order). Bins are added for your company. Missing sites and buildings are added to Sites and buildings.' : 'Columns: Bin ID, Customer, Site, Building, Floor, Location, Stream (header row, any order). Missing customers, sites and buildings are added to Configuration.'}</p>
       <div id="imp_out"></div>
     </div>
     <div class="card noprint">
       <h2>Add a bin</h2>
-      ${!sitesKnown ? '<p class="faint" style="margin-top:0"><span class="spin" style="width:12px;height:12px;border-width:2px"></span> Loading sites...</p>' : noSites ? '<div class="alert" style="margin-bottom:12px">Add a site and building in <a href="#config">Configuration</a> first.</div>' : ''}
+      ${!sitesKnown ? '<p class="faint" style="margin-top:0"><span class="spin" style="width:12px;height:12px;border-width:2px"></span> Loading sites...</p>' : noSites ? `<div class="alert" style="margin-bottom:12px">Add a site and building in ${where} first.</div>` : ''}
       <div class="addgrid">
         <div class="fld"><label>Bin ID (printed on the card)</label><input type="text" id="b_id" placeholder="e.g. HQ-1F-B01"></div>
         <div class="fld"><label>Site</label><select id="b_site" onchange="$('#b_building').innerHTML=bldOpts(this.value,'')">${siteOpts(lastSite)}</select></div>
@@ -1313,7 +1452,7 @@ function applyBins(bins){
   bins = bins || [];
   LS.set('wvp_bins', JSON.stringify(bins));
   if (D) { D.bins = bins; LS.set('wvp_dash', JSON.stringify(D)); }
-  if (PAGE === 'bins') renderBins(bins);
+  if (PAGE === 'bins' || PAGE === 'setup') renderBins(bins);
   refresh();
 }
 function pinFail(e){ if (/PIN/.test(e.message)) { PIN = ''; LS.del('wv_pin'); } }
@@ -1338,7 +1477,7 @@ function editBinForm(id){
   const known = SITES().length > 0;
   openModal(`<div style="max-width:560px"><div class="mhd"><h2 style="margin:0">Edit bin ${esc(b.id)}</h2><button class="btn sec sm" onclick="closeModal()">Close</button></div>
     <p class="faint" style="margin-top:0">The Bin ID cannot be changed.</p>
-    ${known ? '' : '<div class="alert" style="margin-bottom:12px">Add a site and building in <a href="#config" onclick="closeModal()">Configuration</a> first.</div>'}
+    ${known ? '' : `<div class="alert" style="margin-bottom:12px">Add a site and building in ${isCust() ? 'Sites and buildings on the Setup page' : '<a href="#config" onclick="closeModal()">Configuration</a>'} first.</div>`}
     <div class="g2"><div class="fld"><label>Site</label><select id="e_site" onchange="$('#e_building').innerHTML=bldOpts(this.value,'')">${siteOpts(b.site, b.site)}</select></div>
       <div class="fld"><label>Building</label><select id="e_building">${bldOpts(b.site, b.building, b.building)}</select></div>${f('floor', 'Floor', b.floor, 'dl_floor')}${f('loc', 'Location', b.location)}
       <div class="fld"><label>Stream</label><select id="e_stream">${streamOpts(b.stream)}</select></div></div>
@@ -1370,13 +1509,15 @@ async function doDeleteBin(id){
 }
 
 /* ---------- bulk import (CSV natively, XLSX with SheetJS loaded only when needed) ---------- */
-const IMP_COLS = [['id', 'bin id'], ['company', 'company'], ['site', 'site'], ['building', 'building'], ['floor', 'floor'], ['location', 'location'], ['stream', 'stream']];
+const IMP_COLS = [['id', 'bin id'], ['company', 'customer'], ['site', 'site'], ['building', 'building'], ['floor', 'floor'], ['location', 'location'], ['stream', 'stream']];
 const IMP_STREAM = { 'general waste': 'General waste', 'mixed recyclables': 'Mixed recyclables', 'paper and card': 'Paper & card', 'paper & card': 'Paper & card', 'food waste': 'Organic/food', 'organic/food': 'Organic/food', 'glass': 'Glass', 'hazardous': 'Hazardous' };
 let IMP = [];
 function csvField(v){ v = String(v == null ? '' : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 /* template only: header row plus one row of placeholder words */
 function dlTemplate(){
-  const rows = [['Bin ID', 'Company', 'Site', 'Building', 'Floor', 'Location', 'Stream'], ['HQ-1F-B01', 'Company name', 'Site name', 'Building name', '1st Floor', 'Pantry', 'General Waste']];
+  const rows = isCust()
+    ? [['Bin ID', 'Site', 'Building', 'Floor', 'Location', 'Stream'], ['HQ-1F-B01', 'Site name', 'Building name', '1st Floor', 'Pantry', 'General Waste']]
+    : [['Bin ID', 'Customer', 'Site', 'Building', 'Floor', 'Location', 'Stream'], ['HQ-1F-B01', 'Customer name', 'Site name', 'Building name', '1st Floor', 'Pantry', 'General Waste']];
   const blob = new Blob([rows.map(r => r.map(csvField).join(',')).join('\r\n') + '\r\n'], { type: 'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'WASTEK_Vision_bins_template.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -1410,12 +1551,13 @@ async function importFile(input){
   if (grid.length < 2) { out.innerHTML = '<div class="err" style="margin-top:10px">The file has no data rows below the header.</div>'; return; }
   const head = grid[0].map(c => String(c).trim().toLowerCase());
   const idx = {}; IMP_COLS.forEach(([k, name]) => { idx[k] = head.indexOf(name); });
-  if (idx.id < 0) { out.innerHTML = '<div class="err" style="margin-top:10px">Header row must include Bin ID (and Company, Site, Building, Floor, Location, Stream).</div>'; return; }
+  if (idx.company < 0) idx.company = head.indexOf('company'); /* files made with the older template */
+  if (idx.id < 0) { out.innerHTML = `<div class="err" style="margin-top:10px">Header row must include Bin ID (and ${isCust() ? '' : 'Customer, '}Site, Building, Floor, Location, Stream).</div>`; return; }
   const existing = {}; (D ? D.bins : currentBins()).forEach(b => { existing[lc(b.id)] = true; });
   const seen = {}, sitesList = SITES(), fileSites = {}; /* sites created by earlier rows of the same file */
   IMP = grid.slice(1).map(r => {
     const g = k => idx[k] < 0 ? '' : String(r[idx[k]] == null ? '' : r[idx[k]]).trim();
-    const row = { id: g('id'), company: g('company'), site: g('site'), building: g('building'), floor: g('floor'), location: g('location'), stream: g('stream') };
+    const row = { id: g('id'), company: isCust() ? COMPANY : g('company'), site: g('site'), building: g('building'), floor: g('floor'), location: g('location'), stream: g('stream') };
     const st = IMP_STREAM[lc(row.stream)] || (APP.streams.includes(row.stream) ? row.stream : '');
     const owner = sitesList.find(x => lc(x.site) === lc(row.site)) || fileSites[lc(row.site)];
     let err = '', info = '';
@@ -1426,7 +1568,7 @@ async function importFile(input){
     else if (!st) err = 'Unknown stream';
     else if (!row.site) err = 'Missing site';
     else if (owner && row.company && lc(owner.company) !== lc(row.company)) err = 'Site belongs to ' + owner.company;
-    else if (!owner && !row.company) err = 'Missing company for a new site';
+    else if (!owner && !row.company) err = 'Missing customer for a new site';
     if (row.id) seen[lc(row.id)] = true;
     if (!err && !owner && row.site) fileSites[lc(row.site)] = { site: row.site, company: row.company };
     if (!err && !sitesList.some(x => lc(x.site) === lc(row.site) && lc(x.building) === lc(row.building))) info = 'New site or building will be added';
@@ -1435,7 +1577,7 @@ async function importFile(input){
   });
   const ok = IMP.filter(r => !r.err).length;
   out.innerHTML = `<div style="height:12px"></div><p style="margin:0 0 8px"><b>${ok}</b> of ${IMP.length} rows ready to import${IMP.length - ok ? ` · <span style="color:var(--red)">${IMP.length - ok} with errors will be skipped</span>` : ''}</p>
-    <div class="wrap" style="max-height:360px;overflow:auto"><table><thead><tr><th>Bin ID</th><th>Company</th><th>Site</th><th>Building</th><th>Floor</th><th>Location</th><th>Stream</th><th>Check</th></tr></thead><tbody>
+    <div class="wrap" style="max-height:360px;overflow:auto"><table><thead><tr><th>Bin ID</th><th>Customer</th><th>Site</th><th>Building</th><th>Floor</th><th>Location</th><th>Stream</th><th>Check</th></tr></thead><tbody>
     ${IMP.map(r => `<tr><td><b>${esc(r.id)}</b></td><td>${esc(r.company)}</td><td>${esc(r.site)}</td><td>${esc(r.building)}</td><td>${esc(r.floor)}</td><td>${esc(r.location)}</td><td>${esc(sname(r.stream))}</td><td>${r.err ? `<b style="color:var(--red)">${esc(r.err)}</b>` : `<span class="pill-on">OK</span>${r.info ? `<div class="faint">${esc(r.info)}</div>` : ''}`}</td></tr>`).join('')}</tbody></table></div>
     <div style="height:12px"></div><div id="imp_msg" style="margin-bottom:10px"></div>
     <button class="btn" id="imp_go" onclick="doImport()" ${ok ? '' : 'disabled'}>Import ${ok} bin${ok === 1 ? '' : 's'}</button> <button class="btn sec" onclick="IMP=[];$('#imp_out').innerHTML=''">Cancel</button>`;
@@ -1483,13 +1625,13 @@ function libGrid(){
 /* ================= PAGE: How it works ================= */
 function renderHow(){
   const steps = [
-    ['Setup', ['Configuration: add the company, its sites and buildings, then register each bin against a site and building. Print the QR card.']],
+    ['Setup', ['Add the customer, its sites and buildings, then register each bin against a site and building. Print the QR card.']],
     ['Scan', ['The cleaner scans the QR card on the bin. The photo page opens on the phone.', 'No login and no app install.']],
     ['Two photos', ['A top view inside the bin before removal, and a side view of the removed bag.', 'Photos are compressed on the phone to 1024 px before upload.']],
     ['Storage', ['Photos are saved to a private Supabase Storage bucket (photos). One row per submission is written to the Supabase Postgres database (tables sites, bins, submissions, corrections).', 'Nothing is stored on this website.']],
-    ['AI assessment', ['When the reviewer presses Analyse pending, each photo pair is sent to Claude (Sonnet by default, Opus optional) with the 52-item material library. Claude returns only the composition (material and share %) and the fill level.', 'The out-of-place rate and the Green, Yellow, Amber or Red band are computed by the WASTEK rules, not by the AI. Rating scales: general waste 10/25/50%, recyclables and food 5/10/20%.']],
-    ['Review', ['The reviewer confirms or corrects each result.', 'Corrections are stored, and the last 5 are shown to Claude as examples in the next analyses, so accuracy improves with use.']],
-    ['Cost control', ['Every analysis logs input and output tokens, and the dashboard shows the total tokens used.', 'Only one call per submission. Nothing is re-analysed unless the reviewer asks.']]
+    ['AI assessment', ['Every 30 minutes, each pending photo pair is sent automatically to Claude (Sonnet by default, Opus optional) with the 52-item material library. Claude returns only the composition (material and share %) and the fill level.', 'The out-of-place rate and the Green, Yellow, Amber or Red band are computed by the WASTEK rules, not by the AI. Rating scales: general waste 10/25/50%, recyclables and food 5/10/20%.']],
+    ['Review', ['Scoring runs automatically every 30 minutes. The WASTEK team reviews each result and confirms or corrects it.', 'Corrections are stored, and the last 5 are shown to Claude as examples in the next analyses, so accuracy improves with use.']],
+    ['Cost control', ['Scoring runs automatically every 30 minutes, with one call per inspection. Every analysis logs input and output tokens, and the WASTEK team tracks the total.', 'Nothing is re-analysed unless the WASTEK team asks.']]
   ];
   const where = [['Website', 'GitHub Pages, static, no data'], ['API', 'Supabase Edge Function (api)'], ['Photos', 'Supabase Storage (private bucket)'], ['Data', 'Supabase Postgres'], ['AI', 'Anthropic API, key stored only in the config table']];
   $('#main').innerHTML = `
