@@ -235,7 +235,31 @@
   .mstrip .top5 span b { color:var(--ink); }
   .mstrip .dp { font-size:13px; color:var(--subtle); } .mstrip .dp b { font-family:Montserrat, Arial, sans-serif; font-size:20px; color:var(--ink); margin-left:4px; }
 
+
+  /* insights */
+  .finds { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:9px; }
+  .finds li { display:flex; gap:10px; align-items:flex-start; font-size:14px; color:var(--ink); }
+  .dot { width:10px; height:10px; border-radius:50%; display:inline-block; flex-shrink:0; margin-top:5px; }
+  .dot.red { background:var(--red); } .dot.amber { background:var(--amber); } .dot.green { background:var(--green); } .dot.grey { background:var(--faint); }
+  .heat td.hc { text-align:center; font-weight:600; color:var(--ink); white-space:nowrap; cursor:pointer; border-left:3px solid transparent; }
+  .heat td.hc.none { color:var(--faint); font-weight:400; cursor:default; }
+  .rank { width:100%; } .rank td { padding:7px 6px; } .rank td.r { text-align:right; white-space:nowrap; }
+  .hbars { display:flex; flex-direction:column; gap:7px; }
+  .hb { display:grid; grid-template-columns:minmax(110px, 38%) 1fr 52px 18px; gap:8px; align-items:center; font-size:12.5px; }
+  .hb .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--body); }
+  .hb .tr { height:14px; background:var(--surface); border-radius:3px; overflow:hidden; }
+  .hb .tr span { display:block; height:100%; }
+  .hb b { text-align:right; color:var(--ink); font-weight:600; }
+  .recs { margin:0; padding-left:20px; } .recs li { margin:0 0 10px; color:var(--ink); } .recs .why { color:var(--subtle); font-size:12.5px; margin-top:2px; }
+  .chartbox.sm { height:230px; }
+  .prhead { display:none; }
+  @page insights { size:A4 portrait; margin:12mm; }
   @media print {
+    #insPage { page:insights; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    #insPage .prhead { display:block; border-bottom:2px solid var(--deep); padding-bottom:8px; margin-bottom:14px; }
+    #insPage .card, #insPage .sc { break-inside:avoid; page-break-inside:avoid; }
+    #insPage .chartbox { height:220px; } #insPage .chartbox.sm { height:190px; }
+    #insPage .divgrid { grid-template-columns:1fr 1fr; }
     aside.side, .noprint, .upd, .modal { display:none !important; }
     body { background:#fff; } .app { display:block; } main { padding:0; }
     #qrsec { border:0; padding:0; margin:0; }
@@ -269,7 +293,7 @@
   const h = location.hash || '';
   /* capture link: #bin=ID&s=site&b=building&f=floor&l=location&st=stream code (older links carry only #bin=ID) */
   const HP = new URLSearchParams(h.startsWith('#bin=') ? h.slice(1) : '');
-  const ROUTES = { '#comp': 'comp', '#materials': 'materials', '#queue': 'queue', '#bins': 'bins', '#library': 'library', '#config': 'config', '#how': 'how', '#setup': 'setup' };
+  const ROUTES = { '#comp': 'comp', '#materials': 'materials', '#insights': 'insights', '#queue': 'queue', '#bins': 'bins', '#library': 'library', '#config': 'config', '#how': 'how', '#setup': 'setup' };
   const APP = {
     view: h.startsWith('#bin=') ? 'capture' : 'admin',
     binId: HP.get('bin') || '',
@@ -370,6 +394,7 @@ const segStyle = (col, oop) => oop ? `background:repeating-linear-gradient(45deg
 const ICON = {
   comp: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   materials: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>',
+  insights: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>',
   queue: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
   bins: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>',
   library: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14zM20 17v4H6.5A2.5 2.5 0 0 1 4 18.5"/></svg>',
@@ -532,9 +557,9 @@ async function submit(){
 /* ================= ADMIN SHELL ================= */
 let D = null, IMG = {}, CH = {}, PAGE = ROUTES[h] || 'comp', F = { period: '30', from: '', to: '', company: '', site: '', building: '', floor: '', stream: '', bin: '' };
 let REQ = 0, RENDERED_BINS = null, RENDERED_SITES = null, AIMSG = '';
-const PAGES = [['comp', 'Composition and Contamination'], ['materials', 'Materials and diversion'], ['queue', 'Inspection Queue'], ['bins', 'Bins and QR cards'], ['library', 'Material library'], ['config', 'Configuration'], ['how', 'How it works']];
+const PAGES = [['comp', 'Composition and Contamination'], ['materials', 'Materials and diversion'], ['insights', 'Insights'], ['queue', 'Inspection Queue'], ['bins', 'Bins and QR cards'], ['library', 'Material library'], ['config', 'Configuration'], ['how', 'How it works']];
 /* customer logins: results pages, their own sites and bins (Setup), and How it works */
-const CUST_PAGES = [['comp', 'Composition and Contamination'], ['materials', 'Materials and diversion'], ['setup', 'Setup'], ['how', 'How it works']];
+const CUST_PAGES = [['comp', 'Composition and Contamination'], ['materials', 'Materials and diversion'], ['insights', 'Insights'], ['setup', 'Setup'], ['how', 'How it works']];
 const CUST_REDIRECT = { bins: 'setup', config: 'setup', queue: 'comp', library: 'comp' };
 /* keeps PAGE inside the pages of the current login; the address bar follows without a hashchange */
 function fixRoute(){
@@ -594,7 +619,7 @@ function renderPage(){
   }
   const needsD = PAGE !== 'how';
   if (needsD && !D) { $('#main').innerHTML = loadingCard(); return; }
-  ({ comp: renderComp, materials: renderMaterials, queue: renderQueue, library: renderLibrary, config: renderConfig, how: renderHow }[PAGE] || renderComp)();
+  ({ comp: renderComp, materials: renderMaterials, insights: renderInsights, queue: renderQueue, library: renderLibrary, config: renderConfig, how: renderHow }[PAGE] || renderComp)();
 }
 /* Show cached data at once, then refresh from the API in the background. */
 async function renderAdmin(reload){
@@ -981,6 +1006,287 @@ function matStrip(subs){
     <div class="top5">${m.rows.slice(0, 5).map(r => `<span>${esc(r.material)} <b>${pct(r.share)}</b></span>`).join('')}</div>
     <div class="dp">Diversion potential<b>${m.diversion === null ? 'No data' : pct(m.diversion)}</b></div>
     <a href="#materials">See materials and diversion</a></div>`;
+}
+
+/* ================= PAGE: Insights ================= */
+/* Every figure is computed from D inside the current filters. Out-of-place figures use scored inspections (AI status Done);
+   fill level uses every inspection that has a fill level recorded. Rates are the average out-of-place rate of the inspections, as on the Composition page. */
+const BAND_RANK = { NA: 0, GREEN: 1, YELLOW: 2, AMBER: 3, RED: 4 };
+const BAND_TINT = { GREEN: '#E1F8EB', YELLOW: '#FEF8E4', AMBER: '#FFEBDD', RED: '#FBE9E7', NA: '#FFFFFF' };
+const BAND_EDGE = { GREEN: '#09B96E', YELLOW: '#F2CC4D', AMBER: '#FF812D', RED: '#C8382E', NA: '#E5E5E5' };
+const BAND_DOT = { GREEN: 'green', YELLOW: 'amber', AMBER: 'amber', RED: 'red', NA: 'grey' };
+const FILL_COLOR = { 'Empty': '#E1F8EB', 'Quarter': '#09B96E', 'Half': '#067A48', 'Three quarters': '#F2CC4D', 'Full': '#FF812D', 'Overflowing': '#C8382E' };
+const OVERFULL = ['Full', 'Overflowing'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/* floor and location as captured; older rows fall back to the bin's current values; no location: the bin ID */
+const subFloor = s => s.floor || ((binById(s.binId) || {}).floor || '');
+const subLoc = s => s.location || ((binById(s.binId) || {}).location || '');
+function locOf(s){ const f = subFloor(s), l = subLoc(s); return { key: f + '\u0001' + (l || '#' + s.binId), label: joinDot([f, l || s.binId]), floor: f }; }
+const avgRate = list => list.length ? list.reduce((a, s) => a + (Number(s.contamination) || 0), 0) / list.length : null;
+function groupBy(list, fn){ const m = new Map(); list.forEach(x => { const k = fn(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }); return m; }
+const latestOf = list => list.slice().sort((a, b) => new Date(b.time) - new Date(a.time))[0];
+/* ISO week (Monday start) in local time */
+function isoWeek(d){
+  const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate()); mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7);
+  const th = new Date(mon); th.setDate(mon.getDate() + 3);
+  const j4 = new Date(th.getFullYear(), 0, 4);
+  const w = 1 + Math.round(((th - j4) / 86400000 - 3 + (j4.getDay() + 6) % 7) / 7);
+  return { key: isoDay(mon), w, monday: mon };
+}
+const fillWord = s => { const f = fillLabel(s.fill); return FILL_WORDS.includes(f) ? f : ''; };
+/* misplaced volume per material in one set of scored inspections, per stream and overall */
+function misplaced(done){
+  const all = {}, byStream = {};
+  done.forEach(s => {
+    const st = byStream[s.stream] = byStream[s.stream] || { stream: s.stream, n: 0, vol: 0, mats: {} };
+    st.n++;
+    (s.materials || []).forEach(m => {
+      const v = Number(m.share_pct) || 0; if (v <= 0) return;
+      st.vol += v; if (m.belongs) return;
+      const name = String(m.material || '').trim() || 'Unnamed', k = lc(name);
+      const a = all[k] = all[k] || { material: name, v: 0, byStream: {}, code: belongsCode(m, s) }; a.v += v; a.byStream[s.stream] = (a.byStream[s.stream] || 0) + v;
+      const b = st.mats[k] = st.mats[k] || { material: name, v: 0 }; b.v += v;
+    });
+  });
+  return { all, byStream };
+}
+function insStats(subs, prevSubs){
+  const done = subs.filter(s => s.aiStatus === 'Done'), pdone = prevSubs.filter(s => s.aiStatus === 'Done');
+  const N = done.length;
+  const streams = APP.streams.filter(st => done.some(s => s.stream === st)).concat(uniq(done.map(s => s.stream)).filter(st => !APP.streams.includes(st)));
+  /* locations (floor + location) with one cell per stream */
+  const locs = [...groupBy(done, s => locOf(s).key).values()].map(list => {
+    const l = locOf(list[0]), cells = {};
+    groupBy(list, s => s.stream).forEach((ls, st) => { const r = avgRate(ls); cells[st] = { rate: r, n: ls.length, band: band(r, st), subs: ls }; });
+    const cs = Object.values(cells);
+    return { key: l.key, label: l.label, floor: l.floor, rate: avgRate(list), n: list.length, cells, subs: list,
+      worst: cs.reduce((a, c) => BAND_RANK[c.band] > BAND_RANK[a] ? c.band : a, 'NA'), maxRate: Math.max(...cs.map(c => c.rate)) };
+  }).sort((a, b) => BAND_RANK[b.worst] - BAND_RANK[a.worst] || b.maxRate - a.maxRate || b.rate - a.rate || a.label.localeCompare(b.label));
+  /* bins with at least 2 scored inspections */
+  const bins = [...groupBy(done, s => s.binId).entries()].map(([id, list]) => {
+    const b = binById(id) || {}, st = b.stream || list[0].stream, r = avgRate(list);
+    return { id, stream: st, where: joinDot([subFloor(list[0]), subLoc(list[0])]), rate: r, n: list.length, band: band(r, st), subs: list };
+  }).filter(b => b.n >= 2);
+  const asc = bins.slice().sort((a, b) => a.rate - b.rate || b.n - a.n || a.id.localeCompare(b.id));
+  const nBest = Math.min(5, Math.floor(bins.length / 2)), nWorst = Math.min(5, bins.length - nBest);
+  const best = asc.slice(0, nBest), worst = asc.slice(nBest).reverse().slice(0, nWorst);
+  /* drivers */
+  const mp = misplaced(done), pmp = misplaced(pdone);
+  const topAll = Object.values(mp.all).sort((a, b) => b.v - a.v || a.material.localeCompare(b.material))[0] || null;
+  const top = topAll ? { material: topAll.material, share: topAll.v / N, mostly: argmax(topAll.byStream), code: topAll.code } : null;
+  const drivers = streams.map(st => {
+    const cur = mp.byStream[st], prev = pmp.byStream[st];
+    const rows = Object.entries(cur.mats).map(([k, m]) => ({ material: m.material, share: m.v / cur.vol * 100, prev: prev && prev.vol ? ((prev.mats[k] || { v: 0 }).v / prev.vol * 100) : null }))
+      .sort((a, b) => b.share - a.share || a.material.localeCompare(b.material)).slice(0, 5);
+    return { stream: st, n: cur.n, rows };
+  });
+  /* weeks */
+  const weeks = [...groupBy(done, s => isoWeek(new Date(s.time)).key).entries()].map(([k, list]) => ({ key: k, w: isoWeek(new Date(list[0].time)).w, monday: isoWeek(new Date(list[0].time)).monday, subs: list })).sort((a, b) => a.monday - b.monday);
+  /* fill level: every inspection with a fill word, scored or not */
+  const filled = subs.filter(fillWord);
+  const over = filled.filter(s => OVERFULL.includes(fillWord(s)));
+  const fillLocs = [...groupBy(filled, s => locOf(s).key).values()].map(list => ({ label: locOf(list[0]).label, n: list.length, k: list.filter(s => OVERFULL.includes(fillWord(s))).length }))
+    .filter(x => x.n >= 2 && x.k > 0).map(x => Object.assign(x, { share: x.k / x.n * 100 })).sort((a, b) => b.share - a.share || b.k - a.k || a.label.localeCompare(b.label));
+  const fillByStream = APP.streams.concat(uniq(filled.map(s => s.stream)).filter(st => !APP.streams.includes(st))).map(st => {
+    const ls = filled.filter(s => s.stream === st); if (!ls.length) return null;
+    const c = {}; ls.forEach(s => { const f = fillWord(s); c[f] = (c[f] || 0) + 1; });
+    return { stream: st, n: ls.length, parts: FILL_WORDS.filter(f => c[f]).map(f => ({ f, k: c[f], share: c[f] / ls.length * 100 })) };
+  }).filter(Boolean);
+  /* reviews */
+  const reviewed = done.filter(s => s.reviewStatus === 'Confirmed' || s.reviewStatus === 'Corrected');
+  const confirmed = reviewed.filter(s => s.reviewStatus === 'Confirmed').length;
+  const corr = reviewed.filter(s => s.reviewStatus === 'Corrected');
+  const corrKnown = corr.filter(s => s.aiContamination !== undefined && s.aiContamination !== null && !isNaN(Number(s.aiContamination)));
+  return { N, done, pdone, streams, locs, bins, best, worst, top, drivers, weeks, ms: matStats(subs),
+    rate: avgRate(done), prevRate: avgRate(pdone), filled, over, fillLocs, fillByStream,
+    reviewed, confirmed, corrected: corr.length, corrKnown,
+    avgChange: corrKnown.length ? corrKnown.reduce((a, s) => a + Math.abs(Number(s.contamination) - Number(s.aiContamination)), 0) / corrKnown.length : null };
+}
+/* Key findings: each sentence only when its data condition holds; at most 6, in this order */
+function insFindings(S){
+  const out = [], push = (dot, text) => out.push({ dot, text });
+  const hot = S.locs.filter(l => l.n >= 2).sort((a, b) => b.rate - a.rate || b.n - a.n)[0];
+  if (hot) push(BAND_DOT[hot.worst], `${hot.label} has the highest out-of-place rate: ${pct(hot.rate)} across ${hot.n} inspections.`);
+  if (S.top) push('amber', `${S.top.material} is the biggest out-of-place item: ${pct(S.top.share)} of inspected volume, mostly in ${sname(S.top.mostly)} bins.`);
+  if (S.done.length >= 3 && S.pdone.length >= 3) {
+    const a = S.prevRate, b = S.rate, d = b - a;
+    if (Math.abs(d) <= 1) push('grey', `Out-of-place rate stayed about the same: ${pct(b)} against ${pct(a)} in the previous period.`);
+    else push(d > 0 ? 'red' : 'green', `Out-of-place rate ${d > 0 ? 'rose' : 'fell'} from ${pct(a)} to ${pct(b)} versus the previous period.`);
+  }
+  if (S.ms.gwN && S.ms.diversion !== null) push(S.ms.diversion > 0 ? 'amber' : 'green', `${pct(S.ms.diversion)} of all inspected volume was recyclable or food thrown in general waste bins.`);
+  if (S.ms.recN && S.ms.contam !== null) push(BAND_DOT[band(S.ms.contam, 'Mixed recyclables')], `Recycling and food bins are at ${pct(S.ms.contam)} contamination; the green level is 5%.`);
+  const overShare = S.filled.length ? S.over.length / S.filled.length * 100 : 0;
+  if (S.filled.length && overShare > 25) push('amber', `${pct(overShare)} of inspections found the bin full or overflowing${S.fillLocs[0] ? `; collection frequency may be too low at ${S.fillLocs[0].label}` : ''}.`);
+  if (S.reviewed.length >= 5) { const x = S.confirmed / S.reviewed.length * 100; push(x >= 95 ? 'green' : 'amber', `Reviewers confirmed ${pct(x)} of AI results without change (${S.reviewed.length} reviewed).`); }
+  return out.slice(0, 6);
+}
+/* Recommendations: rule-based suggestions, each only when its condition holds; at most 5 */
+function insRecs(S){
+  const out = [], push = (text, why) => out.push({ text, why });
+  const RECYC = ['MR', 'PC', 'GL'];
+  /* 1. top driver found mostly in general waste bins */
+  if (S.top && S.top.mostly === 'General waste') {
+    const by = {}; S.done.filter(s => s.stream === 'General waste').forEach(s => (s.materials || []).forEach(m => { if (!m.belongs && lc(m.material) === lc(S.top.material)) { const l = locOf(s).label; by[l] = (by[l] || 0) + (Number(m.share_pct) || 0); } }));
+    const loc = argmax(by);
+    if (loc) {
+      const cup = /\bcups?\b/i.test(S.top.material), rec = RECOVERABLE.includes(S.top.code);
+      push(cup ? `Consider adding a paper cup collection point at ${loc}.` : rec ? `Consider placing a ${destName(S.top.code).toLowerCase()} bin next to the general waste bin at ${loc}.` : `Consider a clear sign at ${loc} showing where ${S.top.material.toLowerCase()} should go.`,
+        `${S.top.material} is the biggest out-of-place item (${pct(S.top.share)} of inspected volume), and ${loc} has the most of it in general waste bins.`);
+    }
+  }
+  /* 2. a recycling bin where food is more than 20% of its volume */
+  const food = S.bins.filter(b => RECYC.includes(SCODE[b.stream])).map(b => {
+    let vol = 0, f = 0; b.subs.forEach(s => (s.materials || []).forEach(m => { const v = Number(m.share_pct) || 0; if (v <= 0) return; vol += v; if (!m.belongs && (belongsCode(m, s) === 'OF' || matGroup(m.material) === 'Food')) f += v; }));
+    return { b, share: vol ? f / vol * 100 : 0 };
+  }).filter(x => x.share > 20).sort((a, b) => b.share - a.share)[0];
+  if (food) push(`Consider placing a food waste bin next to the ${sname(food.b.stream).toLowerCase()} bin at ${food.b.where || food.b.id}.`,
+    `Food made up ${pct(food.share)} of the inspected volume in bin ${food.b.id} (${food.b.n} inspections).`);
+  /* 3. the same location is worst in the two latest consecutive weeks */
+  const ws = S.weeks;
+  if (ws.length >= 2) {
+    const w1 = ws[ws.length - 2], w2 = ws[ws.length - 1];
+    if (Math.round((w2.monday - w1.monday) / 86400000) === 7) {
+      const worstIn = w => [...groupBy(w.subs, s => locOf(s).key).values()].map(l => ({ key: locOf(l[0]).key, label: locOf(l[0]).label, floor: locOf(l[0]).floor, rate: avgRate(l) })).sort((a, b) => b.rate - a.rate || a.label.localeCompare(b.label))[0];
+      const a = worstIn(w1), b = worstIn(w2);
+      if (a && b && a.key === b.key && b.rate > 0) push(`Consider a short sorting briefing for the team on ${b.floor || b.label}.`,
+        `${b.label} had the highest out-of-place rate in W${w1.w} (${pct(a.rate)}) and W${w2.w} (${pct(b.rate)}).`);
+    }
+  }
+  /* 4. bins found full or overflowing */
+  const overShare = S.filled.length ? S.over.length / S.filled.length * 100 : 0;
+  if (overShare > 25 && S.fillLocs[0]) { const l = S.fillLocs[0]; push(`Consider increasing collection frequency at ${l.label}.`, `${l.k} of ${l.n} inspections at ${l.label} (${pct(l.share)}) found the bin full or overflowing.`); }
+  /* 5. recycling and food bins above the green level */
+  if (S.ms.recN && S.ms.contam !== null && S.ms.contam > 5) {
+    const cell = []; S.locs.forEach(l => Object.entries(l.cells).forEach(([st, c]) => { if (RECOVERABLE.includes(SCODE[st])) cell.push({ label: l.label, st, rate: c.rate }); }));
+    const w = cell.sort((a, b) => b.rate - a.rate)[0];
+    if (w) push(`Consider clearer signs on the ${sname(w.st).toLowerCase()} bin at ${w.label}.`, `Recycling and food bins are at ${pct(S.ms.contam)} contamination against a green level of 5%; the ${sname(w.st).toLowerCase()} bin at ${w.label} is the highest at ${pct(w.rate)}.`);
+  }
+  return out.slice(0, 5);
+}
+let INS = null;
+function insCustomer(){ return isCust() ? (COMPANY || '') : (F.company || 'All customers'); }
+function insPeriodText(){
+  const r = periodRange(), f = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  if (F.period !== 'custom') return 'Last ' + r.n + ' days (' + f(r.a) + ' to ' + f(new Date()) + ')';
+  if (!r.a && !r.b) return 'All dates';
+  return (r.a ? f(r.a) : 'Start') + ' to ' + f(r.b ? new Date(r.b.getTime() - 1) : new Date());
+}
+function renderInsights(){
+  Object.values(CH).forEach(c => c.destroy()); CH = {};
+  const subs = filtered(false), S = INS = insStats(subs, filtered(true));
+  const where = F.company || F.site ? esc(joinDot([F.company, F.site, F.building])) + ' · ' : '';
+  const head = (btns) => `<div class="prhead"><div class="mont" style="font-size:18px;font-weight:700;color:var(--ink)">WASTEK Vision · Insights</div>
+      <div style="font-size:13px;margin-top:2px"><b>${esc(insCustomer())}</b>${F.site ? ' · ' + esc(joinDot([F.site, F.building, F.floor])) : ''} · ${esc(insPeriodText())}</div><div class="faint">Printed ${esc(new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</div></div>
+    ${filterBar()}
+    <div class="phead rowhead"><div><h1>Insights</h1><div class="sub">${where}What the inspections show, where to act, and how the AI is performing</div></div>
+    ${btns ? `<div class="mtools noprint"><button class="btn sec sm" onclick="insCSV()">Download CSV</button><button class="btn sm" onclick="window.print()">Print report</button></div>` : ''}</div>`;
+  const foot = '<div class="foot">Shares are estimates by apparent volume from photos. Weights come from WASTEK scales. Suggestions are generated from rules on this data and should be checked on site.</div>';
+  if (!S.N) { $('#main').innerHTML = `<div id="insPage">${head(false)}<div class="card empty">No scored inspections yet</div>${foot}</div>`; return; }
+
+  /* 1. key findings */
+  const finds = insFindings(S);
+  const b1 = `<div class="card"><h2>Key findings</h2>${finds.length ? `<ul class="finds">${finds.map(x => `<li><span class="dot ${x.dot}"></span><span>${esc(x.text)}</span></li>`).join('')}</ul>` : '<div class="empty">Not enough data for findings yet</div>'}</div>`;
+
+  /* 2. heatmap */
+  const hrow = (l, i) => `<tr><td><b>${esc(l.label)}</b></td>${S.streams.map((st, j) => { const c = l.cells[st];
+    return c ? `<td class="hc" style="background:${BAND_TINT[c.band]};border-left-color:${BAND_EDGE[c.band]}" onclick="insCell(${i},${j})" title="${esc(sname(st))}: ${c.band}, open the latest inspection">${pct(c.rate)} (${c.n})</td>` : '<td class="hc none">No data</td>'; }).join('')}</tr>`;
+  const b2 = `<div class="card"><div class="rowhead"><h2 style="margin:0">Where contamination happens</h2><span class="faint">Out-of-place rate (inspections) by location and stream, worst first. Click a cell to open the latest inspection.</span></div><div style="height:10px"></div>
+    <div class="wrap"><table class="heat"><thead><tr><th>Location</th>${S.streams.map(st => `<th style="text-align:center">${esc(sname(st))}</th>`).join('')}</tr></thead><tbody>${S.locs.map(hrow).join('')}</tbody></table></div></div>`;
+
+  /* 3. best and worst bins */
+  const rk = list => list.length ? `<table class="rank"><thead><tr><th>Bin</th><th>Location</th><th>Stream</th><th style="text-align:right">Out-of-place</th><th></th></tr></thead><tbody>${list.map(b => `<tr class="click" onclick="openLatest('${esc(b.id)}')"><td><b>${esc(b.id)}</b></td><td>${esc(b.where)}</td><td>${esc(sname(b.stream))}</td><td class="r">${pct(b.rate)} <span class="faint">(${b.n})</span></td><td class="r">${bandPill(b.band)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Needs bins with at least 2 scored inspections</div>';
+  const b3 = `<div class="g2" style="margin-bottom:16px"><div class="card" style="margin:0"><h2>Best bins</h2>${rk(S.best)}</div><div class="card" style="margin:0"><h2>Worst bins</h2>${rk(S.worst)}</div></div>`;
+
+  /* 4. top drivers by stream */
+  const b4 = `<div class="card"><div class="rowhead"><h2 style="margin:0">Top drivers by stream</h2><span class="faint">Out-of-place materials, share of that stream's inspected volume. Arrow = change against the previous period.</span></div><div style="height:12px"></div>
+    <div class="divgrid">${S.drivers.map(d => { const mx = Math.max(...d.rows.map(r => r.share), 1);
+      return `<div class="sc"><div class="hd"><h2>${esc(sname(d.stream))}</h2><span class="faint">${d.n} scored</span></div>${d.rows.length ? `<div class="hbars">${d.rows.map(r => `<div class="hb"><span class="nm" title="${esc(r.material)}">${esc(r.material)}</span><div class="tr"><span style="width:${r.share / mx * 100}%;${segStyle(STREAM_COLOR[d.stream] || '#8A8A8A', true)}"></span></div><b>${pct(r.share)}</b>${trendArrow(r.share, r.prev)}</div>`).join('')}</div>` : '<div class="empty">No out-of-place materials found</div>'}</div>`; }).join('')}</div></div>`;
+
+  /* 5. trend by week */
+  const b5 = `<div class="card"><div class="rowhead"><h2 style="margin:0">Trend by week</h2><span class="faint">Out-of-place rate per ISO week (Monday date), per stream</span></div><div style="height:10px"></div><div id="iw1"><div class="chartbox"><canvas id="c4"></canvas></div></div></div>`;
+
+  /* 6. when it happens */
+  const b6 = `<div class="card"><div class="rowhead"><h2 style="margin:0">When it happens</h2><span class="faint">Average out-of-place rate by time of the inspection. Hover for the number of inspections.</span></div><div style="height:10px"></div>
+    ${S.N >= 10 ? `<div class="g2"><div><h3>By day of the week</h3><div id="iw2"><div class="chartbox sm"><canvas id="c5"></canvas></div></div></div><div><h3>By time of day (2-hour slots)</h3><div id="iw3"><div class="chartbox sm"><canvas id="c6"></canvas></div></div></div></div>`
+      : `<div class="empty">Needs at least 10 scored inspections (now ${S.N}).</div>`}</div>`;
+
+  /* 7. fill level */
+  const usedFill = FILL_WORDS.filter(f => S.fillByStream.some(x => x.parts.some(p => p.f === f)));
+  const b7 = `<div class="card"><div class="rowhead"><h2 style="margin:0">Fill level</h2><span class="faint">Share of inspections with a fill level recorded</span></div><div style="height:10px"></div>
+    ${S.fillByStream.length ? S.fillByStream.map(x => `<div class="divrow"><span><b style="color:var(--ink)">${esc(sname(x.stream))}</b> <span class="faint">(${x.n})</span></span><div class="bar">${x.parts.map(p => `<span style="width:${p.share}%;background:${FILL_COLOR[p.f]}" title="${esc(p.f)} ${pct(p.share)} (${p.k})"></span>`).join('')}</div></div>`).join('')
+      + `<div class="leg" style="grid-template-columns:repeat(auto-fill, minmax(130px, 1fr));margin-top:8px">${usedFill.map(f => `<div><i style="background:${FILL_COLOR[f]};box-shadow:inset 0 0 0 1px #D6D6D6"></i><span class="nm">${esc(f)}</span></div>`).join('')}</div>`
+      : '<div class="empty">No fill levels recorded</div>'}
+    <p class="faint" style="margin:10px 0 0">Full or overflowing bins suggest the collection frequency is too low.</p></div>`;
+
+  /* 8. AI accuracy */
+  let b8 = '';
+  if (S.reviewed.length) {
+    const agree = S.confirmed / S.reviewed.length * 100;
+    const tok = S.done.reduce((a, s) => a + (Number(s.tokensIn) || 0) + (Number(s.tokensOut) || 0), 0);
+    const kpi = (l, v, sub) => `<div class="kpi"><div class="l">${l}</div><div class="v${v === null ? ' na' : ''}">${v === null ? 'No data' : v}</div><div class="faint">${sub}</div></div>`;
+    b8 = `<div class="card"><h2>AI accuracy</h2><div class="cards4" style="margin-bottom:10px">
+      ${kpi('Confirmed', S.confirmed.toLocaleString(), 'AI result accepted without change')}
+      ${kpi('Corrected', S.corrected.toLocaleString(), 'AI result changed by a reviewer')}
+      ${kpi('Agreement rate', pct(agree), S.reviewed.length + ' reviewed of ' + S.N + ' scored')}
+      ${kpi('Average change when corrected', S.corrected ? (S.avgChange === null ? null : (Math.round(S.avgChange * 10) / 10) + ' points') : null, !S.corrected ? 'No corrected results' : S.avgChange === null ? 'The original AI rate of corrected results is not in the dashboard data yet' : 'Out-of-place rate, AI against reviewer (' + S.corrKnown.length + ')')}
+    </div><p style="margin:0;color:var(--ink)">Accuracy target for Phase 2: 95% confirmed</p>
+    ${isCust() ? '' : `<p class="faint noprint" style="margin:6px 0 0">Claude usage for the ${S.N} scored inspections in these filters: ${tok.toLocaleString()} tokens.</p>`}</div>`;
+  }
+
+  /* 9. recommendations */
+  const recs = insRecs(S);
+  const b9 = `<div class="card"><h2>Recommendations</h2>${recs.length ? `<ol class="recs">${recs.map(r => `<li>${esc(r.text)}<div class="why">Why: ${esc(r.why)}</div></li>`).join('')}</ol>` : '<div class="empty">No suggestions from the current data</div>'}</div>`;
+
+  $('#main').innerHTML = `<div id="insPage">${head(true)}${b1}${b2}${b3}${b4}${b5}${b6}${b7}${b8}${b9}${foot}</div>`;
+  insCharts();
+}
+function insCell(i, j){ const l = INS && INS.locs[i], c = l && l.cells[INS.streams[j]]; const s = c && latestOf(c.subs); if (s) detail(s.id); }
+function insCSV(){
+  if (!INS || !INS.N) return;
+  const r1 = v => Math.round(v * 10) / 10;
+  const lines = [['Location'].concat(...INS.streams.map(st => [sname(st) + ' out-of-place %', sname(st) + ' inspections', sname(st) + ' band']))]
+    .concat(INS.locs.map(l => [l.label].concat(...INS.streams.map(st => { const c = l.cells[st]; return c ? [r1(c.rate), c.n, c.band] : ['', 0, '']; }))));
+  const csv = '﻿' + lines.map(l => l.map(csvField).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'insights_contamination_by_location_' + isoDay(new Date()) + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function insCharts(){
+  const S = INS; if (!S || !S.N || !$('#c4')) return;
+  const wraps = ['#iw1', '#iw2', '#iw3'].filter(w => $(w));
+  if (typeof Chart === 'undefined') {
+    const html = {}; wraps.forEach(w => { html[w] = $(w).innerHTML; $(w).innerHTML = '<div class="chartbox sm"><span class="spin"></span> Loading chart...</div>'; });
+    loadLib('chart').then(() => { if (PAGE === 'insights' && INS === S && $('#iw1')) { wraps.forEach(w => { if ($(w)) $(w).innerHTML = html[w]; }); insCharts(); } })
+      .catch(() => { wraps.forEach(w => { if ($(w)) $(w).innerHTML = '<div class="empty">Chart library did not load. Check the internet connection and press Refresh.</div>'; }); });
+    return;
+  }
+  const r1 = v => v === null ? null : Math.round(v * 10) / 10, font = { family: 'Open Sans' };
+  /* weeks: every ISO week from the period start (or the first week with data) to the period end, last 26 at most */
+  const pr = periodRange(), first = S.weeks[0].monday;
+  const startW = isoWeek(pr.a || first).monday, endW = isoWeek(pr.b ? new Date(pr.b.getTime() - 1) : new Date()).monday;
+  const wk = []; for (const d = new Date(startW); d <= endW; d.setDate(d.getDate() + 7)) wk.push(isoWeek(new Date(d)));
+  const wks = wk.slice(-26);
+  const labels = wks.map(w => ['W' + w.w, w.monday.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })]);
+  const ds = S.streams.map(st => ({ label: sname(st), borderColor: STREAM_COLOR[st] || '#8A8A8A', backgroundColor: STREAM_COLOR[st] || '#8A8A8A', spanGaps: true, tension: .2, pointRadius: 4, borderWidth: 2.5,
+    data: wks.map(w => { const x = S.done.filter(s => s.stream === st && isoWeek(new Date(s.time)).key === w.key); return x.length ? r1(avgRate(x)) : null; }) }));
+  const hasGW = S.streams.includes('General waste'), hasOther = S.streams.some(s => s !== 'General waste');
+  const thr = (v, lbl) => ({ label: lbl, isThreshold: true, data: wks.map(() => v), borderColor: '#8A8A8A', backgroundColor: '#8A8A8A', borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0, fill: false });
+  if (hasGW) ds.push(thr(10, hasOther ? 'Green threshold, general waste (10%)' : 'Green threshold (10%)'));
+  if (hasOther) ds.push(thr(5, hasGW ? 'Green threshold, recyclables and food (5%)' : 'Green threshold (5%)'));
+  CH.c4 = new Chart($('#c4'), { type: 'line', data: { labels, datasets: ds }, plugins: [pointLabels],
+    options: { maintainAspectRatio: false, layout: { padding: { top: 16 } },
+      plugins: { legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8, font } },
+        tooltip: { callbacks: { label: c => c.dataset.label + ': ' + (c.raw === null ? 'no data' : c.raw + '%') } } },
+      scales: { y: { beginAtZero: true, suggestedMax: 40, ticks: { callback: v => v + '%' }, grid: { color: '#EFEFEF' } }, x: { grid: { display: false } } } } });
+  if (!$('#c5')) return;
+  const bars = (id, labels, groups) => { CH[id] = new Chart($('#' + id), { type: 'bar',
+    data: { labels, datasets: [{ data: groups.map(g => g.length ? r1(avgRate(g)) : null), counts: groups.map(g => g.length), backgroundColor: '#067A48', borderRadius: 3, maxBarThickness: 28 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false },
+        tooltip: { callbacks: { label: c => c.raw === null ? 'No inspections' : 'Out-of-place rate ' + c.raw + '% (' + c.dataset.counts[c.dataIndex] + ' inspections)' } } },
+      scales: { y: { beginAtZero: true, ticks: { callback: v => v + '%' }, grid: { color: '#EFEFEF' } }, x: { grid: { display: false }, ticks: { font } } } } }); };
+  bars('c5', WEEKDAYS, WEEKDAYS.map((_, i) => S.done.filter(s => new Date(s.time).getDay() === i)));
+  const slots = Array.from({ length: 12 }, (_, i) => i * 2);
+  bars('c6', slots.map(h => String(h).padStart(2, '0') + ':00-' + String(h + 2).padStart(2, '0') + ':00'), slots.map(h => S.done.filter(s => { const x = new Date(s.time).getHours(); return x >= h && x < h + 2; })));
 }
 
 /* ================= PAGE: Inspection Queue ================= */
@@ -1651,6 +1957,7 @@ function renderHow(){
     <div class="phead"><h1>How it works</h1><div class="sub">From a photo at the bin to a rated result on the dashboard</div></div>
     <div class="steps">${steps.map(([t, ps], i) => `<div class="step"><div class="n">${i + 1}</div><div><h3>${esc(t)}</h3>${ps.map(p => `<p>${esc(p)}</p>`).join('')}</div></div>`).join('')}</div>
     <div class="card" style="max-width:760px"><h2>Materials and diversion</h2><p style="margin:0 0 6px">Two numbers summarise what the bins contain. <b>Diversion potential</b> is the part of everything inspected that was thrown into general waste bins but belongs in mixed recyclables, paper and card, glass or food bins. It shows how much more could be recycled or composted with better sorting.</p><p style="margin:0">The <b>share of inspected volume</b> of a material is its average share across the scored inspections, by apparent volume in the photos. All materials together make 100%. Weights still come from the WASTEK scales.</p></div>
+    <div class="card" style="max-width:760px"><h2>Insights</h2><p style="margin:0 0 6px">The <b>Insights</b> page turns the scored inspections into plain findings: which locations and bins have the most out-of-place waste, which items cause it, how it changes week by week, when it happens, and how full the bins are.</p><p style="margin:0">Every finding and suggestion is calculated from the inspections inside the current filters, and only appears when there is enough data for it. Suggestions are a starting point and should be checked on site. The page can be downloaded as a CSV or printed as an A4 report.</p></div>
     <div class="card" style="max-width:760px"><h2>Where things live</h2><table><thead><tr><th>Part</th><th>Where</th></tr></thead><tbody>${where.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
