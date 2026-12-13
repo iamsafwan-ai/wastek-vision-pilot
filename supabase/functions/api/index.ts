@@ -818,7 +818,7 @@ class Api {
     const model = (await this.getConf_("MODEL")) || "claude-sonnet-5-5";
     const body = {
       model: model,
-      max_tokens: 700,
+      max_tokens: 1500,
       messages: [{
         role: "user",
         content: [
