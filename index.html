@@ -293,7 +293,7 @@
   const h = location.hash || '';
   /* capture link: #bin=ID&s=site&b=building&f=floor&l=location&st=stream code (older links carry only #bin=ID) */
   const HP = new URLSearchParams(h.startsWith('#bin=') ? h.slice(1) : '');
-  const ROUTES = { '#comp': 'comp', '#materials': 'materials', '#insights': 'insights', '#queue': 'queue', '#bins': 'bins', '#library': 'library', '#config': 'config', '#how': 'how', '#setup': 'setup' };
+  const ROUTES = { '#comp': 'comp', '#materials': 'materials', '#insights': 'comp', '#queue': 'queue', '#bins': 'bins', '#library': 'library', '#config': 'config', '#how': 'how', '#setup': 'setup' };
   const APP = {
     view: h.startsWith('#bin=') ? 'capture' : 'admin',
     binId: HP.get('bin') || '',
@@ -557,9 +557,9 @@ async function submit(){
 /* ================= ADMIN SHELL ================= */
 let D = null, IMG = {}, CH = {}, PAGE = ROUTES[h] || 'comp', F = { period: '30', from: '', to: '', company: '', site: '', building: '', floor: '', stream: '', bin: '' };
 let REQ = 0, RENDERED_BINS = null, RENDERED_SITES = null, AIMSG = '';
-const PAGES = [['comp', 'Composition and Contamination'], ['materials', 'Materials and diversion'], ['insights', 'Insights'], ['queue', 'Inspection Queue'], ['bins', 'Bins and QR cards'], ['library', 'Material library'], ['config', 'Configuration'], ['how', 'How it works']];
+const PAGES = [['comp', 'Composition and Contamination'], ['materials', 'Materials and diversion'], ['queue', 'Inspection Queue'], ['bins', 'Bins and QR cards'], ['library', 'Material library'], ['config', 'Configuration'], ['how', 'How it works']];
 /* customer logins: results pages, their own sites and bins (Setup), and How it works */
-const CUST_PAGES = [['comp', 'Composition and Contamination'], ['materials', 'Materials and diversion'], ['insights', 'Insights'], ['setup', 'Setup'], ['how', 'How it works']];
+const CUST_PAGES = [['comp', 'Composition and Contamination'], ['materials', 'Materials and diversion'], ['setup', 'Setup'], ['how', 'How it works']];
 const CUST_REDIRECT = { bins: 'setup', config: 'setup', queue: 'comp', library: 'comp' };
 /* keeps PAGE inside the pages of the current login; the address bar follows without a hashchange */
 function fixRoute(){
@@ -619,7 +619,7 @@ function renderPage(){
   }
   const needsD = PAGE !== 'how';
   if (needsD && !D) { $('#main').innerHTML = loadingCard(); return; }
-  ({ comp: renderComp, materials: renderMaterials, insights: renderInsights, queue: renderQueue, library: renderLibrary, config: renderConfig, how: renderHow }[PAGE] || renderComp)();
+  ({ comp: renderComp, materials: renderMaterials, queue: renderQueue, library: renderLibrary, config: renderConfig, how: renderHow }[PAGE] || renderComp)();
 }
 /* Show cached data at once, then refresh from the API in the background. */
 async function renderAdmin(reload){
@@ -791,8 +791,9 @@ function renderComp(){
     <div class="cards3">${cards}</div>
     <div class="card"><div class="rowhead"><h2 style="margin:0">Out-of-place rate by month, per stream</h2><span class="faint">${F.period === 'custom' ? 'Months in the custom range' : 'Up to 12 months'} · ${isCust() ? '' : 'customer, '}site, building, floor, stream and bin filters apply</span></div><div style="height:10px"></div><div id="chartWrap"><div class="chartbox"><canvas id="c1"></canvas></div></div></div>
     <div class="card"><h2>Composition by bin</h2><div class="wrap"><table><thead><tr><th>Customer</th><th>Site</th><th>Building</th><th>Bin</th><th>Floor</th><th>Stream</th><th>Inspections</th><th>Out-of-place rate</th><th>Band</th><th>Top out-of-place material</th></tr></thead><tbody>${byBin || '<tr><td colspan="10" class="empty">No active bins</td></tr>'}</tbody></table></div></div>
-    <div class="foot">Shares are estimates by apparent volume from photos. Weights come from WASTEK scales.</div>`;
+    ${insightsSection()}`;
   trendChart(streams);
+  insCharts();
 }
 function openLatest(binId){
   const list = D.submissions.filter(s => s.binId === binId).sort((a, b) => new Date(b.time) - new Date(a.time));
@@ -805,7 +806,7 @@ const pointLabels = { id: 'pointLabels', afterDatasetsDraw(chart){
     meta.data.forEach((pt, j) => { const v = ds.data[j]; if (v === null || v === undefined) return; x.fillStyle = ds.borderColor; x.fillText(v + '%', pt.x, pt.y - 9); }); });
   x.restore(); } };
 function trendChart(streams){
-  Object.values(CH).forEach(c => c.destroy()); CH = {};
+  if (CH.c1) { try { CH.c1.destroy(); } catch (e) {} delete CH.c1; }
   const subs = D.submissions.filter(s => s.aiStatus === 'Done' && matchLoc(s) && streams.includes(s.stream));
   const keys = [...new Set(subs.map(s => monthKey(s.time)).filter(Boolean))].sort();
   if (!keys.length) { $('#chartWrap').innerHTML = '<div class="empty">No inspections yet</div>'; return; }
@@ -1171,17 +1172,16 @@ function insPeriodText(){
   if (!r.a && !r.b) return 'All dates';
   return (r.a ? f(r.a) : 'Start') + ' to ' + f(r.b ? new Date(r.b.getTime() - 1) : new Date());
 }
-function renderInsights(){
-  Object.values(CH).forEach(c => c.destroy()); CH = {};
+function insightsSection(){
+  ['c4','c5','c6'].forEach(k => { if (CH[k]) { try { CH[k].destroy(); } catch (e) {} delete CH[k]; } });
   const subs = filtered(false), S = INS = insStats(subs, filtered(true));
   const where = F.company || F.site ? esc(joinDot([F.company, F.site, F.building])) + ' · ' : '';
   const head = (btns) => `<div class="prhead"><div class="mont" style="font-size:18px;font-weight:700;color:var(--ink)">WASTEK Vision · Insights</div>
       <div style="font-size:13px;margin-top:2px"><b>${esc(insCustomer())}</b>${F.site ? ' · ' + esc(joinDot([F.site, F.building, F.floor])) : ''} · ${esc(insPeriodText())}</div><div class="faint">Printed ${esc(new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</div></div>
-    ${filterBar()}
-    <div class="phead rowhead"><div><h1>Insights</h1><div class="sub">${where}What the inspections show, where to act, and how the AI is performing</div></div>
+    <div class="phead rowhead" style="margin-top:28px"><div><h1 style="font-size:22px">Insights</h1><div class="sub">${where}What the inspections show, where to act, and how the AI is performing</div></div>
     ${btns ? `<div class="mtools noprint"><button class="btn sec sm" onclick="insCSV()">Download CSV</button><button class="btn sm" onclick="window.print()">Print report</button></div>` : ''}</div>`;
   const foot = '<div class="foot">Shares are estimates by apparent volume from photos. Weights come from WASTEK scales. Suggestions are generated from rules on this data and should be checked on site.</div>';
-  if (!S.N) { $('#main').innerHTML = `<div id="insPage">${head(false)}<div class="card empty">No scored inspections yet</div>${foot}</div>`; return; }
+  if (!S.N) return `<div id="insPage">${head(false)}<div class="card empty">No scored inspections yet</div>${foot}</div>`;
 
   /* 1. key findings */
   const finds = insFindings(S);
@@ -1237,8 +1237,7 @@ function renderInsights(){
   const recs = insRecs(S);
   const b9 = `<div class="card"><h2>Recommendations</h2>${recs.length ? `<ol class="recs">${recs.map(r => `<li>${esc(r.text)}<div class="why">Why: ${esc(r.why)}</div></li>`).join('')}</ol>` : '<div class="empty">No suggestions from the current data</div>'}</div>`;
 
-  $('#main').innerHTML = `<div id="insPage">${head(true)}${b1}${b2}${b3}${b4}${b5}${b6}${b7}${b8}${b9}${foot}</div>`;
-  insCharts();
+  return `<div id="insPage">${head(true)}${b1}${b2}${b3}${b4}${b5}${b6}${b7}${b8}${b9}${foot}</div>`;
 }
 function insCell(i, j){ const l = INS && INS.locs[i], c = l && l.cells[INS.streams[j]]; const s = c && latestOf(c.subs); if (s) detail(s.id); }
 function insCSV(){
@@ -1256,7 +1255,7 @@ function insCharts(){
   const wraps = ['#iw1', '#iw2', '#iw3'].filter(w => $(w));
   if (typeof Chart === 'undefined') {
     const html = {}; wraps.forEach(w => { html[w] = $(w).innerHTML; $(w).innerHTML = '<div class="chartbox sm"><span class="spin"></span> Loading chart...</div>'; });
-    loadLib('chart').then(() => { if (PAGE === 'insights' && INS === S && $('#iw1')) { wraps.forEach(w => { if ($(w)) $(w).innerHTML = html[w]; }); insCharts(); } })
+    loadLib('chart').then(() => { if (PAGE === 'comp' && INS === S && $('#iw1')) { wraps.forEach(w => { if ($(w)) $(w).innerHTML = html[w]; }); insCharts(); } })
       .catch(() => { wraps.forEach(w => { if ($(w)) $(w).innerHTML = '<div class="empty">Chart library did not load. Check the internet connection and press Refresh.</div>'; }); });
     return;
   }
@@ -1957,7 +1956,7 @@ function renderHow(){
     <div class="phead"><h1>How it works</h1><div class="sub">From a photo at the bin to a rated result on the dashboard</div></div>
     <div class="steps">${steps.map(([t, ps], i) => `<div class="step"><div class="n">${i + 1}</div><div><h3>${esc(t)}</h3>${ps.map(p => `<p>${esc(p)}</p>`).join('')}</div></div>`).join('')}</div>
     <div class="card" style="max-width:760px"><h2>Materials and diversion</h2><p style="margin:0 0 6px">Two numbers summarise what the bins contain. <b>Diversion potential</b> is the part of everything inspected that was thrown into general waste bins but belongs in mixed recyclables, paper and card, glass or food bins. It shows how much more could be recycled or composted with better sorting.</p><p style="margin:0">The <b>share of inspected volume</b> of a material is its average share across the scored inspections, by apparent volume in the photos. All materials together make 100%. Weights still come from the WASTEK scales.</p></div>
-    <div class="card" style="max-width:760px"><h2>Insights</h2><p style="margin:0 0 6px">The <b>Insights</b> page turns the scored inspections into plain findings: which locations and bins have the most out-of-place waste, which items cause it, how it changes week by week, when it happens, and how full the bins are.</p><p style="margin:0">Every finding and suggestion is calculated from the inspections inside the current filters, and only appears when there is enough data for it. Suggestions are a starting point and should be checked on site. The page can be downloaded as a CSV or printed as an A4 report.</p></div>
+    <div class="card" style="max-width:760px"><h2>Insights</h2><p style="margin:0 0 6px">The <b>Insights</b> section at the bottom of the Composition and Contamination page turns the scored inspections into plain findings: which locations and bins have the most out-of-place waste, which items cause it, how it changes week by week, when it happens, and how full the bins are.</p><p style="margin:0">Every finding and suggestion is calculated from the inspections inside the current filters, and only appears when there is enough data for it. Suggestions are a starting point and should be checked on site. The section can be downloaded as a CSV or printed as an A4 report.</p></div>
     <div class="card" style="max-width:760px"><h2>Where things live</h2><table><thead><tr><th>Part</th><th>Where</th></tr></thead><tbody>${where.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
