@@ -281,6 +281,10 @@
     .leg { grid-template-columns:1fr 1fr; }
     .cards4 { grid-template-columns:1fr; } .divrow { grid-template-columns:1fr; gap:0; } .mtools input { width:100%; }
   }
+.tabs { display:flex; gap:6px; margin:0 0 14px; border-bottom:1px solid var(--line); }
+.tab { background:none; border:none; border-bottom:3px solid transparent; padding:10px 14px; font-family:Montserrat, Arial, sans-serif; font-weight:700; font-size:14px; color:var(--subtle); cursor:pointer; margin-bottom:-1px; }
+.tab.on { color:var(--deep); border-bottom-color:var(--green); }
+.tab:hover { color:var(--ink); }
 </style>
 </head>
 <body>
@@ -784,17 +788,24 @@ function renderComp(){
     const has = D.submissions.some(s => s.binId === b.id);
     return `<tr ${has ? `class="click" onclick="openLatest('${esc(b.id)}')" title="Open the latest submission"` : ''}><td>${esc(companyOf(b.site))}</td><td>${esc(b.site)}</td><td>${esc(b.building)}</td><td><b>${esc(b.id)}</b>${b.location ? `<div class="faint">${esc(b.location)}</div>` : ''}</td><td>${esc(b.floor)}</td><td>${esc(sname(b.stream))}</td><td>${a.n}</td><td>${pct(a.rate)}</td><td>${bandPill(bd)}</td><td>${a.top[0] ? esc(a.top[0].material) : 'None'}</td></tr>`;
   }).join('');
-  $('#main').innerHTML = `${filterBar()}
+  const tabs = `<div class="tabs noprint"><button class="tab ${COMPTAB === 'comp' ? 'on' : ''}" onclick="setCompTab('comp')">Composition</button><button class="tab ${COMPTAB === 'ins' ? 'on' : ''}" onclick="setCompTab('ins')">Insights</button></div>`;
+  if (COMPTAB === 'ins') {
+    $('#main').innerHTML = `${filterBar()}${tabs}${insightsSection()}`;
+    insCharts();
+    return;
+  }
+  $('#main').innerHTML = `${filterBar()}${tabs}
     <div class="phead"><h1>Composition and Contamination</h1><div class="sub">${F.company || F.site ? esc(joinDot([F.company, F.site, F.building])) + ' · ' : ''}Rating scales: general waste 10/25/50%, recyclables and food 5/10/20%</div></div>
     ${matStrip(subs)}
     ${aiBar()}
     <div class="cards3">${cards}</div>
     <div class="card"><div class="rowhead"><h2 style="margin:0">Out-of-place rate by month, per stream</h2><span class="faint">${F.period === 'custom' ? 'Months in the custom range' : 'Up to 12 months'} · ${isCust() ? '' : 'customer, '}site, building, floor, stream and bin filters apply</span></div><div style="height:10px"></div><div id="chartWrap"><div class="chartbox"><canvas id="c1"></canvas></div></div></div>
     <div class="card"><h2>Composition by bin</h2><div class="wrap"><table><thead><tr><th>Customer</th><th>Site</th><th>Building</th><th>Bin</th><th>Floor</th><th>Stream</th><th>Inspections</th><th>Out-of-place rate</th><th>Band</th><th>Top out-of-place material</th></tr></thead><tbody>${byBin || '<tr><td colspan="10" class="empty">No active bins</td></tr>'}</tbody></table></div></div>
-    ${insightsSection()}`;
+    <div class="foot">Shares are estimates by apparent volume from photos. Weights come from WASTEK scales.</div>`;
   trendChart(streams);
-  insCharts();
 }
+let COMPTAB = 'comp';
+function setCompTab(t){ COMPTAB = t; renderComp(); }
 function openLatest(binId){
   const list = D.submissions.filter(s => s.binId === binId).sort((a, b) => new Date(b.time) - new Date(a.time));
   if (list[0]) detail(list[0].id);
@@ -1178,7 +1189,7 @@ function insightsSection(){
   const where = F.company || F.site ? esc(joinDot([F.company, F.site, F.building])) + ' · ' : '';
   const head = (btns) => `<div class="prhead"><div class="mont" style="font-size:18px;font-weight:700;color:var(--ink)">WASTEK Vision · Insights</div>
       <div style="font-size:13px;margin-top:2px"><b>${esc(insCustomer())}</b>${F.site ? ' · ' + esc(joinDot([F.site, F.building, F.floor])) : ''} · ${esc(insPeriodText())}</div><div class="faint">Printed ${esc(new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}</div></div>
-    <div class="phead rowhead" style="margin-top:28px"><div><h1 style="font-size:22px">Insights</h1><div class="sub">${where}What the inspections show, where to act, and how the AI is performing</div></div>
+    <div class="phead rowhead"><div><h1>Insights</h1><div class="sub">${where}What the inspections show, where to act, and how the AI is performing</div></div>
     ${btns ? `<div class="mtools noprint"><button class="btn sec sm" onclick="insCSV()">Download CSV</button><button class="btn sm" onclick="window.print()">Print report</button></div>` : ''}</div>`;
   const foot = '<div class="foot">Shares are estimates by apparent volume from photos. Weights come from WASTEK scales. Suggestions are generated from rules on this data and should be checked on site.</div>';
   if (!S.N) return `<div id="insPage">${head(false)}<div class="card empty">No scored inspections yet</div>${foot}</div>`;
@@ -1956,7 +1967,7 @@ function renderHow(){
     <div class="phead"><h1>How it works</h1><div class="sub">From a photo at the bin to a rated result on the dashboard</div></div>
     <div class="steps">${steps.map(([t, ps], i) => `<div class="step"><div class="n">${i + 1}</div><div><h3>${esc(t)}</h3>${ps.map(p => `<p>${esc(p)}</p>`).join('')}</div></div>`).join('')}</div>
     <div class="card" style="max-width:760px"><h2>Materials and diversion</h2><p style="margin:0 0 6px">Two numbers summarise what the bins contain. <b>Diversion potential</b> is the part of everything inspected that was thrown into general waste bins but belongs in mixed recyclables, paper and card, glass or food bins. It shows how much more could be recycled or composted with better sorting.</p><p style="margin:0">The <b>share of inspected volume</b> of a material is its average share across the scored inspections, by apparent volume in the photos. All materials together make 100%. Weights still come from the WASTEK scales.</p></div>
-    <div class="card" style="max-width:760px"><h2>Insights</h2><p style="margin:0 0 6px">The <b>Insights</b> section at the bottom of the Composition and Contamination page turns the scored inspections into plain findings: which locations and bins have the most out-of-place waste, which items cause it, how it changes week by week, when it happens, and how full the bins are.</p><p style="margin:0">Every finding and suggestion is calculated from the inspections inside the current filters, and only appears when there is enough data for it. Suggestions are a starting point and should be checked on site. The section can be downloaded as a CSV or printed as an A4 report.</p></div>
+    <div class="card" style="max-width:760px"><h2>Insights</h2><p style="margin:0 0 6px">The <b>Insights</b> tab on the Composition and Contamination page turns the scored inspections into plain findings: which locations and bins have the most out-of-place waste, which items cause it, how it changes week by week, when it happens, and how full the bins are.</p><p style="margin:0">Every finding and suggestion is calculated from the inspections inside the current filters, and only appears when there is enough data for it. Suggestions are a starting point and should be checked on site. The tab can be downloaded as a CSV or printed as an A4 report.</p></div>
     <div class="card" style="max-width:760px"><h2>Where things live</h2><table><thead><tr><th>Part</th><th>Where</th></tr></thead><tbody>${where.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
