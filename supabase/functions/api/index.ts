@@ -283,7 +283,8 @@ class Api {
       case "setSiteActive": return await this.setSiteActive(p.pin, p.site || {}, p.active === true || p.active === "true");
       case "catalogue": return catalogue_();
       case "listAccess": return await this.listAccess(p.pin);
-      case "addAccess": return await this.addAccess(p.pin, p.company, p.label);
+      case "addAccess": return await this.addAccess(p.pin, p.company, p.label, p.newPin);
+      case "setAccessPin": return await this.setAccessPin(p.pin, p.id, p.newPin);
       case "setAccessActive": return await this.setAccessActive(p.pin, p.id, p.active === true || p.active === "true");
       case "deleteAccess": return await this.deleteAccess(p.pin, p.id);
       case "analyseScheduled": return await this.analyseScheduled(hdr.scheduleKey);
@@ -917,12 +918,20 @@ class Api {
   }
 
   /** Creates a customer login with a random unique 6-digit PIN (never the admin PIN). Returns the row with its PIN. */
-  async addAccess(pin: Any, company: Any, label: Any) {
+  async addAccess(pin: Any, company: Any, label: Any, chosen?: Any) {
     await this.admin_(pin);
     const co = cleanText_(company);
     if (!co) throw new Error("Customer is required.");
     const lb = String(label == null ? "" : label).trim().slice(0, 120);
     const adminPin = (await this.getConf_("PIN")) || "1234";
+    const want = String(chosen == null ? "" : chosen).trim();
+    if (want) {
+      if (!/^\d{4,8}$/.test(want)) throw new Error("PIN must be 4 to 8 digits.");
+      if (want === adminPin) throw new Error("That PIN is the admin PIN. Choose another.");
+      const res = await this.sb.from("access").insert({ company: co, pin: want, role: "customer", label: lb, active: true }).select("id,company,pin,role,label,active,created").single();
+      if (res.error) throw new Error(res.error.code === "23505" ? "That PIN is already used by another customer." : res.error.message);
+      return accRow_(res.data);
+    }
     for (let i = 0; i < 25; i++) {
       const np = randomPin_();
       if (np === adminPin) continue;
@@ -934,6 +943,19 @@ class Api {
       return accRow_(res.data);
     }
     throw new Error("Could not create a unique PIN. Try again.");
+  }
+
+  async setAccessPin(pin: Any, id: Any, newPin: Any) {
+    await this.admin_(pin);
+    const n = Number(id);
+    if (!Number.isInteger(n)) throw new Error("Login not found.");
+    const want = String(newPin == null ? "" : newPin).trim();
+    if (!/^\d{4,8}$/.test(want)) throw new Error("PIN must be 4 to 8 digits.");
+    const adminPin = (await this.getConf_("PIN")) || "1234";
+    if (want === adminPin) throw new Error("That PIN is the admin PIN. Choose another.");
+    const res = await this.sb.from("access").update({ pin: want }).eq("id", n);
+    if (res.error) throw new Error(res.error.code === "23505" ? "That PIN is already used by another customer." : res.error.message);
+    return await this.listAccess(pin);
   }
 
   async setAccessActive(pin: Any, id: Any, active: boolean) {

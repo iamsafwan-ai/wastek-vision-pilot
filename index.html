@@ -311,7 +311,8 @@ const call = (fn, ...a) => ({
   importBins: () => api('importBins', { pin: a[0], rows: a[1] }),
   login: () => api('login', { pin: a[0] }),
   listAccess: () => api('listAccess', { pin: a[0] }),
-  addAccess: () => api('addAccess', { pin: a[0], company: a[1], label: a[2] }),
+  addAccess: () => api('addAccess', { pin: a[0], company: a[1], label: a[2], newPin: a[3] }),
+  setAccessPin: () => api('setAccessPin', { pin: a[0], id: a[1], newPin: a[2] }),
   setAccessActive: () => api('setAccessActive', { pin: a[0], id: a[1], active: a[2] }),
   deleteAccess: () => api('deleteAccess', { pin: a[0], id: a[1] })
 }[fn]());
@@ -1156,6 +1157,7 @@ function accessSection(){
     <div class="addgrid">
       <div class="fld"><label>Customer</label><input type="text" id="ac_company" list="dl_acc_company" placeholder="Choose or type a customer"></div>
       <div class="fld"><label>Label</label><input type="text" id="ac_label" placeholder="e.g. du facilities team"></div>
+      <div class="fld"><label>PIN (optional, 4 to 8 digits)</label><input type="text" id="ac_pin_in" inputmode="numeric" placeholder="Leave empty to generate"></div>
       <div class="fld"><button class="btn" id="ac_add" onclick="addAccessRow()">Add</button></div>
     </div>
     <div id="ac_msg" style="margin-top:10px"></div>
@@ -1168,7 +1170,7 @@ function renderAccess(){
   if (!$('#accTable') || !Array.isArray(ACC)) return;
   $('#accTable').innerHTML = `<table><thead><tr><th>Customer</th><th>Label</th><th>PIN</th><th>Status</th><th></th><th></th></tr></thead><tbody>${ACC.map(a => `<tr><td>${esc(a.company)}</td><td>${esc(a.label)}</td><td style="font-family:Montserrat, Arial, sans-serif;font-weight:700;letter-spacing:2px">${esc(a.pin)}</td>
     <td>${a.active ? '<span class="pill-on">Active</span>' : '<span class="pill-off">Inactive</span>'}</td>
-    <td><button class="btn sec sm" onclick="toggleAccess(${Number(a.id)},${a.active ? 'false' : 'true'})">${a.active ? 'Deactivate' : 'Activate'}</button></td>
+    <td><button class="btn sec sm" onclick="toggleAccess(${Number(a.id)},${a.active ? 'false' : 'true'})">${a.active ? 'Deactivate' : 'Activate'}</button> <button class="btn sec sm" onclick="changeAccessPin(${Number(a.id)})">Change PIN</button></td>
     <td><button class="btn sec sm" onclick="deleteAccessConfirm(${Number(a.id)})">Delete</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">No customer logins yet.</td></tr>'}</tbody></table>`;
 }
 async function addAccessRow(){
@@ -1177,8 +1179,8 @@ async function addAccessRow(){
   if (!company) { $('#ac_msg').innerHTML = '<div class="err">Customer is required.</div>'; return; }
   const btn = $('#ac_add'); btn.disabled = true;
   try {
-    const r = await call('addAccess', PIN, company, label);
-    ACC_NEW = r; $('#ac_label').value = '';
+    const r = await call('addAccess', PIN, company, label, $('#ac_pin_in').value.trim());
+    ACC_NEW = r; $('#ac_label').value = ''; $('#ac_pin_in').value = '';
     $('#ac_msg').innerHTML = `<div class="pinshow"><div class="faint">New PIN for ${esc(r.company)}${r.label ? ' · ' + esc(r.label) : ''}</div>
       <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:4px 0 6px"><span class="pv" id="ac_pin">${esc(r.pin)}</span><button class="btn sec sm" onclick="copyPin()">Copy</button><span id="ac_copied" class="okmsg" style="margin:0"></span></div>
       <div style="font-size:13px;color:var(--ink)">Share this PIN with the customer. It opens Setup (sites, buildings, bins and QR cards) plus the results pages for this customer only.</div></div>`;
@@ -1191,6 +1193,17 @@ function copyPin(){
   const done = () => { if ($('#ac_copied')) $('#ac_copied').textContent = 'Copied.'; };
   const fallback = () => { const t = document.createElement('textarea'); t.value = v; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) {} t.remove(); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, fallback); else fallback();
+}
+async function changeAccessPin(id){
+  const row = (ACC || []).find(a => Number(a.id) === id); if (!row) return;
+  const host = $('#ac_msg'); if (!host) return;
+  host.innerHTML = `<div class="pinshow"><div class="faint">New PIN for ${esc(row.company)}${row.label ? ' · ' + esc(row.label) : ''}</div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0"><input type="text" id="ac_pin_new" inputmode="numeric" placeholder="4 to 8 digits" style="max-width:160px"><button class="btn sm" id="ac_pin_save">Save</button><button class="btn sec sm" onclick="$('#ac_msg').innerHTML=''">Cancel</button></div><div id="ac_pin_err"></div></div>`;
+  $('#ac_pin_save').onclick = async () => {
+    const v = $('#ac_pin_new').value.trim(); $('#ac_pin_save').disabled = true;
+    try { ACC = await call('setAccessPin', PIN, id, v); host.innerHTML = '<p class="okmsg">PIN updated.</p>'; renderAccess(); }
+    catch (e) { pinFail(e); $('#ac_pin_err').innerHTML = `<div class="err">${esc(e.message)}</div>`; $('#ac_pin_save').disabled = false; }
+  };
 }
 async function toggleAccess(id, active){
   setUpd('busy');
