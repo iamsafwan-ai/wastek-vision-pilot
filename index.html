@@ -286,6 +286,9 @@
 .tab.on { background:var(--ink); color:#fff; box-shadow:0 1px 2px rgba(0,0,0,.15); }
 .tab:not(.on):hover { background:#fff; color:var(--ink); }
 .tabrow { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.logout { padding:6px 10px 8px; } .logout .btn { width:100%; }
+@media (max-width:760px){ .logout { display:none; } }
+.nav-logout { display:none; } @media (max-width:760px){ .nav-logout { display:inline-flex; } }
 </style>
 </head>
 <body>
@@ -383,6 +386,7 @@ function readAuth(){
 }
 let PIN = readAuth().pin, ROLE = readAuth().role, COMPANY = readAuth().company;
 function saveAuth(){ LS.set('wv_pin', JSON.stringify({ pin: PIN, role: ROLE, company: COMPANY })); }
+function logout(){ PIN = ''; ROLE = ''; COMPANY = ''; LS.del('wv_pin'); clearCache(); D = null; if (typeof RENDERED_BINS !== 'undefined') RENDERED_BINS = null; location.hash = '#comp'; pinCard('Enter PIN'); }
 const isCust = () => ROLE === 'customer';
 /* rating scales from the WASTEK Vision deck: general waste 10/25/50, recyclables and food 5/10/20 */
 function thresholds(stream){ return stream === 'General waste' ? [10, 25, 50] : [5, 10, 20]; }
@@ -579,8 +583,8 @@ function shell(){
   if (!$('.app')) {
     $('#root').innerHTML = `<div class="app">
       <aside class="side">${LOGO}${isCust() && COMPANY ? `<div class="logo-co">${esc(COMPANY)}</div>` : ''}<div class="logo-sub">${TAGLINE}</div>
-        <nav>${(isCust() ? CUST_PAGES : PAGES).map(([k, t]) => `<a href="#${k}" data-p="${k}">${ICON[k]}<span>${t}</span></a>`).join('')}</nav>
-      <div style="flex:1"></div><div class="powered"><div class="faint" style="padding:0 10px 2px;font-size:11px">Powered by</div>${FARNEK}</div></aside>
+        <nav>${(isCust() ? CUST_PAGES : PAGES).map(([k, t]) => `<a href="#${k}" data-p="${k}">${ICON[k]}<span>${t}</span></a>`).join('')}<a href="#" class="nav-logout" onclick="logout();return false;"><span>Log out</span></a></nav>
+      <div style="flex:1"></div><div class="logout"><button class="btn sec sm" onclick="logout()">Log out${ROLE === 'customer' && COMPANY ? ' · ' + esc(COMPANY) : ''}</button></div><div class="powered"><div class="faint" style="padding:0 10px 2px;font-size:11px">Powered by</div>${FARNEK}</div></aside>
       <main id="main"></main></div>`;
   }
   [...document.querySelectorAll('.side nav a')].forEach(a => a.classList.toggle('on', a.dataset.p === PAGE));
