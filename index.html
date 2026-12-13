@@ -281,10 +281,11 @@
     .leg { grid-template-columns:1fr 1fr; }
     .cards4 { grid-template-columns:1fr; } .divrow { grid-template-columns:1fr; gap:0; } .mtools input { width:100%; }
   }
-.tabs { display:flex; gap:6px; margin:0 0 14px; border-bottom:1px solid var(--line); }
-.tab { background:none; border:none; border-bottom:3px solid transparent; padding:10px 14px; font-family:Montserrat, Arial, sans-serif; font-weight:700; font-size:14px; color:var(--subtle); cursor:pointer; margin-bottom:-1px; }
-.tab.on { color:var(--deep); border-bottom-color:var(--green); }
-.tab:hover { color:var(--ink); }
+.tabs { display:inline-flex; gap:4px; padding:4px; background:#EEF0EF; border-radius:12px; margin:0 0 16px; }
+.tab { background:none; border:none; padding:8px 18px; border-radius:9px; font-family:Montserrat, Arial, sans-serif; font-weight:600; font-size:14px; color:var(--body); cursor:pointer; transition:background .15s, color .15s; }
+.tab.on { background:var(--ink); color:#fff; box-shadow:0 1px 2px rgba(0,0,0,.15); }
+.tab:not(.on):hover { background:#fff; color:var(--ink); }
+.tabrow { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
 </style>
 </head>
 <body>
