@@ -321,7 +321,7 @@
     binId: HP.get('bin') || '',
     hint: ['s', 'b', 'f', 'l', 'st'].some(k => HP.get(k)) ? { site: HP.get('s') || '', building: HP.get('b') || '', floor: HP.get('f') || '', location: HP.get('l') || '', st: HP.get('st') || '' } : null,
     url: location.origin + location.pathname,
-    streams: ['General waste', 'Mixed recyclables', 'Paper & card', 'Organic/food', 'Glass', 'Hazardous']
+    streams: ['General waste', 'Mixed recyclables', 'Paper & card', 'Organic/food', 'Glass', 'Hazardous', 'E-waste']
   };
 </script>
 <script>
@@ -364,7 +364,7 @@ const call = (fn, ...a) => ({
 }[fn]());
 const link = q => APP.url + (q ? '#' + q : '');
 /* short stream codes for the QR link */
-const SCODE = { 'General waste': 'GW', 'Mixed recyclables': 'MR', 'Paper & card': 'PC', 'Organic/food': 'OF', 'Glass': 'GL', 'Hazardous': 'HZ' };
+const SCODE = { 'General waste': 'GW', 'Mixed recyclables': 'MR', 'Paper & card': 'PC', 'Organic/food': 'OF', 'Glass': 'GL', 'Hazardous': 'HZ', 'E-waste': 'EW' };
 const SFROM = Object.fromEntries(Object.entries(SCODE).map(([k, v]) => [v, k]));
 function binLink(b){
   const q = ['bin=' + encodeURIComponent(b.id)];
@@ -407,10 +407,10 @@ function thresholds(stream){ return stream === 'General waste' ? [10, 25, 50] : 
 function band(v, stream){ if (v === null || v === undefined || isNaN(v)) return 'NA'; const t = thresholds(stream); return v <= t[0] ? 'GREEN' : v <= t[1] ? 'YELLOW' : v <= t[2] ? 'AMBER' : 'RED'; }
 const bandPill = (b, txt) => `<span class="band ${b}">${esc(txt || (b === 'NA' ? 'NO DATA' : b))}</span>`;
 /* display names for the stored stream values (stored values are unchanged) */
-const STREAM_LABEL = { 'General waste': 'General Waste', 'Mixed recyclables': 'Mixed Recyclables', 'Organic/food': 'Food Waste', 'Paper & card': 'Paper and Card', 'Glass': 'Glass', 'Hazardous': 'Hazardous' };
+const STREAM_LABEL = { 'General waste': 'General Waste', 'Mixed recyclables': 'Mixed Recyclables', 'Organic/food': 'Food Waste', 'Paper & card': 'Paper and Card', 'Glass': 'Glass', 'Hazardous': 'Hazardous', 'E-waste': 'E-Waste' };
 const sname = s => STREAM_LABEL[s] || s;
 const CORE_STREAMS = ['General waste', 'Mixed recyclables', 'Organic/food'];
-const STREAM_COLOR = { 'General waste': '#FF812D', 'Mixed recyclables': '#067A48', 'Organic/food': '#09B96E', 'Paper & card': '#1E88E5', 'Glass': '#00ACC1', 'Hazardous': '#8E24AA' };
+const STREAM_COLOR = { 'General waste': '#FF812D', 'Mixed recyclables': '#067A48', 'Organic/food': '#09B96E', 'Paper & card': '#1E88E5', 'Glass': '#00ACC1', 'Hazardous': '#8E24AA', 'E-waste': '#5C6BC0' };
 const PALETTE = ['#E53935','#1E88E5','#FDD835','#8E24AA','#FB8C00','#9E9E9E','#A0522D','#BDBDBD','#43A047','#00ACC1','#D81B60','#3949AB','#7CB342','#6D4C41'];
 function colorFor(material){ if (!colorFor.map) colorFor.map = {}; const k = String(material).toLowerCase(); if (!colorFor.map[k]) colorFor.map[k] = PALETTE[Object.keys(colorFor.map).length % PALETTE.length]; return colorFor.map[k]; }
 const segStyle = (col, oop) => oop ? `background:repeating-linear-gradient(45deg, rgba(255,255,255,.75) 0 2px, transparent 2px 6px), ${col}` : `background:${col}`;
@@ -972,7 +972,8 @@ const MAT_GROUPS = [
   ['Metals',         '#1A1A1A', ['aluminium', 'metal', 'tin', 'can', 'foil']],
   ['Food',           '#FF812D', ['food', 'bakery', 'fries', 'bones', 'coffee grounds', 'tea bags', 'fruit', 'residual beverage']],
   ['Glass',          '#F2CC4D', ['glass']],
-  ['Hazardous',      '#C8382E', ['batteries', 'battery', 'electronic']]
+  ['Hazardous',      '#C8382E', ['batteries', 'battery']],
+  ['E-waste',        '#5C6BC0', ['electronic', 'cables', 'toner', 'ink cartridge']]
 ];
 const MAT_OTHER = ['Other', '#666666'];
 const MAT_RX = MAT_GROUPS.map(([g, , kws]) => kws.map(k => ({ g, len: k.length, rx: new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') })));
@@ -983,9 +984,9 @@ function matGroup(name){
 }
 const groupColor = g => (MAT_GROUPS.find(x => x[0] === g) || MAT_OTHER)[1];
 /* belongs-in streams (catalogue codes) and their names on this page */
-const DEST = { MR: 'Mixed recyclables', PC: 'Paper and card', OF: 'Food', GL: 'Glass', HZ: 'Hazardous', GW: 'General waste (non-recyclable)', UN: 'Unclassified' };
-const DEST_ORDER = ['MR', 'PC', 'OF', 'GL', 'HZ', 'GW', 'UN'];
-const RECOVERABLE = ['MR', 'PC', 'GL', 'OF'];
+const DEST = { MR: 'Mixed recyclables', PC: 'Paper and card', OF: 'Food', GL: 'Glass', HZ: 'Hazardous', EW: 'E-waste', GW: 'General waste (non-recyclable)', UN: 'Unclassified' };
+const DEST_ORDER = ['MR', 'PC', 'OF', 'GL', 'HZ', 'EW', 'GW', 'UN'];
+const RECOVERABLE = ['MR', 'PC', 'GL', 'OF', 'EW', 'HZ'];  /* streams whose material is diverted from landfill when sorted correctly */
 const destName = c => DEST[c] || sname(SFROM[c] || c);
 const destColor = c => STREAM_COLOR[SFROM[c]] || '#8A8A8A';
 function catCode(name){
@@ -1063,7 +1064,7 @@ function renderMaterials(){
       <div class="divrow"><span>If sorted correctly</span><div class="bar">${sorted}</div></div>
       <div class="leg" style="margin-top:8px;grid-template-columns:1fr">${leg}</div></div>`;
   }).join('');
-  const toCols = ['MR', 'PC', 'OF', 'GL', 'HZ', 'GW', 'UN'];
+  const toCols = ['MR', 'PC', 'OF', 'GL', 'HZ', 'EW', 'GW', 'UN'];
   const divTable = `<div class="wrap"><table><thead><tr><th>Stream</th><th>Inspections</th><th>Volume misplaced %</th>${toCols.map(c => `<th>Of which to ${esc(destName(c).replace(' (non-recyclable)', ''))}</th>`).join('')}</tr></thead><tbody>
     ${MS.streams.map(st => `<tr><td><b>${esc(sname(st.stream))}</b></td><td>${st.n}</td><td>${pct(st.mis / st.vol * 100)}</td>${toCols.map(c => `<td>${st.to[c] ? pct(st.to[c] / st.vol * 100) : (c === st.code ? '' : '0%')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <p class="faint" style="margin:8px 0 0">Percentages are of each stream's inspected volume. "Of which" columns add up to the volume misplaced.</p>`;
@@ -1950,7 +1951,7 @@ async function doDeleteBin(id){
 
 /* ---------- bulk import (CSV natively, XLSX with SheetJS loaded only when needed) ---------- */
 const IMP_COLS = [['id', 'bin id'], ['company', 'customer'], ['site', 'site'], ['building', 'building'], ['floor', 'floor'], ['location', 'location'], ['stream', 'stream']];
-const IMP_STREAM = { 'general waste': 'General waste', 'mixed recyclables': 'Mixed recyclables', 'paper and card': 'Paper & card', 'paper & card': 'Paper & card', 'food waste': 'Organic/food', 'organic/food': 'Organic/food', 'glass': 'Glass', 'hazardous': 'Hazardous' };
+const IMP_STREAM = { 'general waste': 'General waste', 'mixed recyclables': 'Mixed recyclables', 'paper and card': 'Paper & card', 'paper & card': 'Paper & card', 'food waste': 'Organic/food', 'organic/food': 'Organic/food', 'glass': 'Glass', 'hazardous': 'Hazardous', 'e-waste': 'E-waste', 'ewaste': 'E-waste', 'e waste': 'E-waste', 'electronic waste': 'E-waste' };
 let IMP = [];
 function csvField(v){ v = String(v == null ? '' : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 /* template only: header row plus one row of placeholder words */
@@ -2038,7 +2039,7 @@ async function doImport(){
 
 /* ================= PAGE: Material library ================= */
 const LIB_PHOTOS = 41; /* img/materials/m01.jpg to m41.jpg match catalogue items 1 to 41 */
-const LIB_SN = { GW: 'General waste', MR: 'Mixed recyclables', PC: 'Paper & card', OF: 'Organic/food', GL: 'Glass', HZ: 'Hazardous' };
+const LIB_SN = { GW: 'General waste', MR: 'Mixed recyclables', PC: 'Paper & card', OF: 'Organic/food', GL: 'Glass', HZ: 'Hazardous', EW: 'E-waste' };
 let LIBQ = '';
 function renderLibrary(){
   const cat = D.catalogue || [];

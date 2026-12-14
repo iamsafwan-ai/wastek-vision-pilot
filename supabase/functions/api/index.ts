@@ -24,7 +24,7 @@ const CORS: Record<string, string> = {
 };
 
 const CFG = {
-  STREAMS: ["General waste", "Mixed recyclables", "Paper & card", "Organic/food", "Glass", "Hazardous"],
+  STREAMS: ["General waste", "Mixed recyclables", "Paper & card", "Organic/food", "Glass", "Hazardous", "E-waste"],
   MAX_ANALYSE_PER_RUN: 5,
 };
 
@@ -33,7 +33,7 @@ const CFG = {
 /* Items 1-41: DA Concourse D photo catalogue, 26 Aug 2026.            */
 /* Items 42+: du office additions (proposed, confirm with Safwan).     */
 /* GW = General waste, MR = Mixed recyclables, PC = Paper & card,      */
-/* OF = Organic/food, GL = Glass, HZ = Hazardous                       */
+/* OF = Organic/food, GL = Glass, HZ = Hazardous, EW = E-waste         */
 /* ------------------------------------------------------------------ */
 const MATERIALS: [string, string][] = [
   ["Clear PET water bottles", "MR"], ["Coloured PET soft-drink bottles", "MR"], ["Clear cold-drink / dessert cups", "GW"],
@@ -53,14 +53,18 @@ const MATERIALS: [string, string][] = [
   // du office additions (proposed)
   ["Office printer paper and documents", "PC"], ["Envelopes", "PC"], ["Sticky notes and small paper scraps", "PC"],
   ["Coffee capsules / pods", "GW"], ["Tea bags", "OF"], ["Fruit peel and cores", "OF"], ["Glass bottles and jars", "GL"],
-  ["Batteries", "HZ"], ["Electronic waste and cables", "HZ"], ["Pens and stationery", "GW"], ["Chewing gum and wrappers", "GW"],
+  ["Batteries", "HZ"], ["Electronic waste and cables", "EW"], ["Pens and stationery", "GW"], ["Chewing gum and wrappers", "GW"],
+  ["Small electronic devices and accessories", "EW"], ["Printer toner and ink cartridges", "EW"],
 ];
-const STREAM_CODE: Record<string, string> = { "General waste": "GW", "Mixed recyclables": "MR", "Paper & card": "PC", "Organic/food": "OF", "Glass": "GL", "Hazardous": "HZ" };
-/* Where a site has no separate Paper & card or Glass stream, those materials belong in Mixed recyclables. */
+const STREAM_CODE: Record<string, string> = { "General waste": "GW", "Mixed recyclables": "MR", "Paper & card": "PC", "Organic/food": "OF", "Glass": "GL", "Hazardous": "HZ", "E-waste": "EW" };
+/* Where a site has no separate Paper & card or Glass stream, those materials belong in Mixed recyclables.
+   E-waste and Hazardous cover for each other where only one of the two is collected. */
 function belongsIn_(materialStreamCode: string, declaredStream: string, activeStreams: string[]): boolean {
   const declared = STREAM_CODE[declaredStream];
   if (materialStreamCode === declared) return true;
   if (declared === "MR" && (materialStreamCode === "PC" || materialStreamCode === "GL") && activeStreams.indexOf(materialStreamCode) < 0) return true;
+  if (declared === "HZ" && materialStreamCode === "EW" && activeStreams.indexOf("EW") < 0) return true;
+  if (declared === "EW" && materialStreamCode === "HZ" && activeStreams.indexOf("HZ") < 0) return true;
   return false;
 }
 function materialStream_(name: Any): string | null {
@@ -71,7 +75,7 @@ function materialStream_(name: Any): string | null {
 const catalogue_ = () => MATERIALS.map((m) => ({ material: m[0], stream: m[1] }));
 
 /* Stream display names used on the dashboard and in import files. */
-const STREAM_ALIAS: Record<string, string> = { "general waste": "General waste", "mixed recyclables": "Mixed recyclables", "paper and card": "Paper & card", "paper & card": "Paper & card", "food waste": "Organic/food", "organic/food": "Organic/food", "glass": "Glass", "hazardous": "Hazardous" };
+const STREAM_ALIAS: Record<string, string> = { "general waste": "General waste", "mixed recyclables": "Mixed recyclables", "paper and card": "Paper & card", "paper & card": "Paper & card", "food waste": "Organic/food", "organic/food": "Organic/food", "glass": "Glass", "hazardous": "Hazardous", "e-waste": "E-waste", "ewaste": "E-waste", "e waste": "E-waste", "electronic waste": "E-waste" };
 
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                       */
