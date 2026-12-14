@@ -2,8 +2,8 @@
    The page itself is fetched network-first (updates arrive when online) with the cached copy as fallback;
    images and the manifest are served from cache first. Inspections taken offline are queued by the page
    in IndexedDB and uploaded when a connection returns. */
-const CACHE = 'wv-shell-v1';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './img/wastek.png', './img/farnek.png', './img/wastek-white.png', './img/icon-192.png', './img/icon-512.png'];
+const CACHE = 'wv-shell-v2';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './img/wastek.png', './img/farnek.png', './img/wastek-white.png', './img/icon-192.png', './img/icon-512.png', './lib/jsqr.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

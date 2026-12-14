@@ -2,7 +2,7 @@
   "name": "WASTEK Vision",
   "short_name": "WASTEK Vision",
   "description": "Waste Data Intelligence. Bin inspection capture and dashboard.",
-  "start_url": "./",
+  "start_url": "./#scan",
   "scope": "./",
   "display": "standalone",
   "background_color": "#FFFFFF",

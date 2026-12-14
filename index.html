@@ -303,6 +303,23 @@
 .qdone{margin-top:10px;font-size:15px;color:var(--subtle);display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
 .qdone.ok{color:var(--green)}.qdone.wait{color:#6B4E00}.qdone.bad{color:var(--red)}
 .qrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.scan-home{max-width:520px;margin:0 auto;padding:24px 16px;text-align:center}
+.scan-home h1{font-size:22px;margin:18px 0 6px}
+.scan-home .sub{color:var(--subtle);font-size:15px;margin:0 0 26px}
+.btn.scanbtn{width:100%;padding:22px 16px;font-size:20px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:12px}
+.btn.scanbtn svg{width:30px;height:30px}
+.scan-home .alt{margin-top:18px;font-size:14px;color:var(--subtle)}
+.scan-home .alt a{color:var(--green);text-decoration:underline}
+.scanner{position:fixed;inset:0;background:#000;z-index:60;display:flex;flex-direction:column}
+.scanner video{flex:1;width:100%;object-fit:cover;background:#000}
+.scanner .frame{position:absolute;left:50%;top:45%;width:min(70vw,300px);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 0 0 2000px rgba(0,0,0,.35);pointer-events:none}
+.scanner .tip{position:absolute;left:0;right:0;top:12%;text-align:center;color:#fff;font-size:17px;font-weight:600;text-shadow:0 1px 4px #000;padding:0 20px}
+.scanner .bar{position:absolute;left:0;right:0;bottom:0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:12px}
+.scanner .bar .btn{min-width:140px;background:#fff;color:var(--ink);border-color:#fff}
+.scanner .msg{position:absolute;left:16px;right:16px;bottom:96px;text-align:center;color:#fff;background:rgba(200,56,46,.9);padding:10px;border-radius:10px;font-size:15px;display:none}
+.scanner .msg.on{display:block}
+.capback{display:flex;align-items:center;justify-content:space-between}
+.capback a{font-size:14px;color:var(--green);text-decoration:none;font-weight:600}
 </style>
 </head>
 <body>
@@ -317,7 +334,7 @@
   const HP = new URLSearchParams(h.startsWith('#bin=') ? h.slice(1) : '');
   const ROUTES = { '#comp': 'comp', '#materials': 'materials', '#insights': 'comp', '#queue': 'queue', '#bins': 'bins', '#library': 'library', '#config': 'config', '#how': 'how', '#setup': 'setup' };
   const APP = {
-    view: h.startsWith('#bin=') ? 'capture' : 'admin',
+    view: h.startsWith('#bin=') ? 'capture' : h === '#scan' ? 'scan' : 'admin',
     binId: HP.get('bin') || '',
     hint: ['s', 'b', 'f', 'l', 'st'].some(k => HP.get(k)) ? { site: HP.get('s') || '', building: HP.get('b') || '', floor: HP.get('f') || '', location: HP.get('l') || '', st: HP.get('st') || '' } : null,
     url: location.origin + location.pathname,
@@ -455,7 +472,7 @@ function compress(file, maxSide, quality){
 
 /* ================= CAPTURE (cleaner phone) ================= */
 async function renderCapture(){
-  $('#root').innerHTML = `<div class="caphd"><img src="img/wastek.png" alt="WASTEK" class="cap-wm"></div><div class="qbar" id="qbar"></div><div class="cap" id="main"><div class="cstep"><span class="spin"></span> Loading...</div></div>`;
+  $('#root').innerHTML = `<div class="caphd capback"><img src="img/wastek.png" alt="WASTEK" class="cap-wm"><a href="#scan">Scan QR</a></div><div class="qbar" id="qbar"></div><div class="cap" id="main"><div class="cstep"><span class="spin"></span> Loading...</div></div>`;
   const m = $('#main');
   qBar(); syncQueue();
   /* fire the bin check at once: it also wakes the backend before the cleaner presses Submit */
@@ -570,7 +587,7 @@ async function submit(){
   try { await qPut(item); }
   catch (e) { $('#msg').innerHTML = `<div class="err">Could not save on this phone: ${esc(e.message)}</div>`; btn.disabled = false; return; }
   const t0 = performance.now();
-  $('#main').innerHTML = `<div class="cstep ok-screen"><div class="big">✓</div><h1>Done. Thank you.</h1><p class="subtle">${esc(BIN.id)} · ${esc(fmtTime(item.takenAt))}</p><div id="qdone" class="qdone"><span class="spin"></span> Uploading...</div><p style="font-size:16px;margin-top:16px"><b>Next bin:</b> scan the QR card on the next bin.</p><div style="height:8px"></div><button class="btn sec" onclick="location.reload()">Submit another for this bin</button></div>`;
+  $('#main').innerHTML = `<div class="cstep ok-screen"><div class="big">✓</div><h1>Done. Thank you.</h1><p class="subtle">${esc(BIN.id)} · ${esc(fmtTime(item.takenAt))}</p><div id="qdone" class="qdone"><span class="spin"></span> Uploading...</div><div style="height:18px"></div><button class="btn scanbtn" onclick="location.hash='#scan'">${ICON.qr} Scan next bin</button><div style="height:10px"></div><button class="btn sec" onclick="location.reload()">Submit another for this bin</button></div>`;
   QWATCH = { key: item.key, t0 };
   syncQueue();
 }
@@ -667,7 +684,83 @@ async function qShowFailed(){
 async function qDiscard(key){ await qDel(key); closeModal(); syncQueue(); }
 window.addEventListener('online', () => { qBar(); syncQueue(); });
 window.addEventListener('offline', qBar);
-if (APP.view === 'capture') setInterval(() => { if (navigator.onLine !== false) syncQueue(); }, 60000);
+if (APP.view === 'capture' || APP.view === 'scan') setInterval(() => { if (navigator.onLine !== false) syncQueue(); }, 60000);
+
+/* ================= SCAN (cleaner app home) =================
+   The home screen of the installed app: one button that opens the camera inside the app and reads the
+   QR card; the capture page then opens. Works offline once the app has been opened online once. */
+ICON.qr = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M13 13h4v4"/></svg>';
+function renderScan(){
+  $('#root').innerHTML = `<div class="caphd"><img src="img/wastek.png" alt="WASTEK" class="cap-wm"></div><div class="qbar" id="qbar"></div>
+    <div class="scan-home" id="main">
+      <h1>Bin inspection</h1><p class="sub">Point the camera at the QR card on the bin</p>
+      <button class="btn scanbtn" onclick="startScan()">${ICON.qr} Scan QR code</button>
+      <p class="alt">No QR card? <a href="javascript:void(0)" onclick="typeBin()">Type the bin ID</a></p>
+    </div>`;
+  qBar(); syncQueue();
+}
+function typeBin(){
+  const id = (prompt('Bin ID (printed under the QR code)') || '').trim();
+  if (id) location.hash = '#bin=' + encodeURIComponent(id);
+}
+let SCAN = null;
+async function startScan(){
+  if (SCAN) return;
+  const box = document.createElement('div'); box.className = 'scanner';
+  box.innerHTML = `<video playsinline muted autoplay></video><div class="frame"></div><div class="tip">Hold the QR card inside the frame</div><div class="msg" id="scanMsg"></div><div class="bar"><button class="btn" onclick="stopScan()">Cancel</button></div>`;
+  document.body.appendChild(box);
+  const video = box.querySelector('video');
+  SCAN = { box, video, stream: null, on: true, lastMsg: 0 };
+  try {
+    SCAN.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    video.srcObject = SCAN.stream; await video.play();
+  } catch (e) {
+    stopScan();
+    $('#main').insertAdjacentHTML('beforeend', `<div class="err" style="margin-top:14px">Camera not available: ${esc(e.message)}. Allow the camera for this app, or type the bin ID.</div>`);
+    return;
+  }
+  let det = null;
+  if ('BarcodeDetector' in window) { try { det = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { det = null; } }
+  if (!det) { try { await loadScript('lib/jsqr.js'); } catch (e) { scanMsg('QR reader could not load. Type the bin ID instead.'); } }
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  const tick = async () => {
+    if (!SCAN || !SCAN.on) return;
+    try {
+      if (video.readyState >= 2) {
+        let text = '';
+        if (det) { const codes = await det.detect(video); if (codes && codes.length) text = codes[0].rawValue || ''; }
+        else if (window.jsQR) {
+          const w = 480, hgt = Math.round(w * video.videoHeight / (video.videoWidth || 1)) || 360;
+          cv.width = w; cv.height = hgt; cx.drawImage(video, 0, 0, w, hgt);
+          const r = jsQR(cx.getImageData(0, 0, w, hgt).data, w, hgt, { inversionAttempts: 'dontInvert' });
+          if (r && r.data) text = r.data;
+        }
+        if (text) { if (onScanned(text)) return; }
+      }
+    } catch (e) { /* keep scanning */ }
+    setTimeout(tick, 120);
+  };
+  tick();
+}
+function scanMsg(t){ const el = $('#scanMsg'); if (!el) return; el.textContent = t; el.classList.add('on'); clearTimeout(scanMsg.t); scanMsg.t = setTimeout(() => el.classList.remove('on'), 2500); }
+/* a WASTEK card holds the capture link; anything else is reported and scanning continues */
+function onScanned(text){
+  const i = text.indexOf('#bin=');
+  if (i < 0) { scanMsg('This is not a WASTEK bin card.'); return false; }
+  stopScan();
+  if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
+  location.hash = text.slice(i);
+  return true;
+}
+function stopScan(){
+  if (!SCAN) return;
+  SCAN.on = false;
+  try { (SCAN.stream ? SCAN.stream.getTracks() : []).forEach(t => t.stop()); } catch (e) {}
+  SCAN.box.remove(); SCAN = null;
+}
+function loadScript(src){
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error('load failed')); document.head.appendChild(sc); });
+}
 
 /* ================= ADMIN SHELL ================= */
 let D = null, IMG = {}, CH = {}, PAGE = ROUTES[h] || 'comp', F = { period: '30', from: '', to: '', company: '', site: '', building: '', floor: '', stream: '', bin: '' };
@@ -2087,12 +2180,12 @@ function renderHow(){
 window.addEventListener('error', ev => { const m = $('#main') || $('#root'); if (m && /Loading/.test(m.textContent)) m.innerHTML = '<div class="err">Page error: ' + esc(ev.message) + '</div>'; });
 window.addEventListener('hashchange', () => {
   const nh = location.hash || '';
-  if (nh.startsWith('#bin=') || APP.view === 'capture') { location.reload(); return; }
+  if (nh.startsWith('#bin=') || nh === '#scan' || APP.view === 'capture' || APP.view === 'scan') { location.reload(); return; }
   PAGE = ROUTES[nh] || 'comp'; closeModal(); renderAdmin(false); window.scrollTo(0, 0);
 });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-if (APP.view !== 'capture') syncQueue();
-Promise.resolve().then(() => (APP.view === 'capture' ? renderCapture : renderAdmin)(true)).catch(e => { $('#root').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+if (APP.view === 'admin') syncQueue();
+Promise.resolve().then(() => (APP.view === 'capture' ? renderCapture : APP.view === 'scan' ? renderScan : renderAdmin)(true)).catch(e => { $('#root').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
 </script>
 </body>
 </html>
