@@ -269,7 +269,9 @@
     aside.side, .noprint, .upd, .modal { display:none !important; }
     body { background:#fff; } .app { display:block; } main { padding:0; }
     #qrsec { border:0; padding:0; margin:0; }
+    #qrsec, #qrsec * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     .qrgrid { grid-template-columns:repeat(3, 1fr); gap:10mm; }
+    .qrcard { break-inside:avoid; page-break-inside:avoid; }
   }
   @media (max-width:1100px) { .addgrid { grid-template-columns:1fr 1fr; } }
   @media (max-width:980px) { .cards3 { grid-template-columns:1fr; } .cards4 { grid-template-columns:1fr 1fr; } }
@@ -320,6 +322,7 @@
 .scanner .msg.on{display:block}
 .capback{display:flex;align-items:center;justify-content:space-between}
 .capback a{font-size:14px;color:var(--green);text-decoration:none;font-weight:600}
+.qrfilters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.qrfilters select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit;font-size:14px;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -1918,12 +1921,32 @@ function renderBins(bins){
           <button class="btn sec sm" onclick="editBinForm('${esc(b.id)}')">Edit</button>
           <button class="btn sec sm" onclick="deleteBinConfirm('${esc(b.id)}')">Delete</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty">No bins yet. Add the first one above.</td></tr>'}</tbody></table></div>
     </div>
-    <div class="card" id="qrsec">
-      <div class="noprint rowhead"><h2 style="margin:0">QR cards <span class="subtle" style="font-weight:600">(${active.length} active bins)</span></h2><button class="btn sm" onclick="window.print()" ${active.length ? '' : 'disabled'}>Print all cards</button></div>
-      <p class="faint noprint">Print on A4, cut, stick one card on each bin. Scanning opens the photo page for that bin.</p>
-      <div class="qrgrid">${active.map((b, i) => `<div class="qrcard" id="qc${i}"><div class="id">${esc(b.id)}</div><div class="where"><div class="w1">${esc(joinDot([b.site, b.building]))}</div><div class="w2">${esc(joinDot([b.floor, b.location]))}</div></div><div class="q" id="q${i}"></div><span class="stream">${esc(sname(b.stream))}</span><div class="how">Scan · Photo inside bin · Photo of bag · Submit</div><div class="brand"><img class="bw" src="img/wastek.png" alt="WASTEK"><div class="pb">Powered by</div><img class="bf" src="img/farnek.png" alt="Farnek"></div><div class="acts noprint"><button class="btn sec sm" onclick="dlCard(${i}, '${esc(b.id)}')">Download PNG</button><button class="btn sec sm" onclick="printCard(${i})">Print this card</button></div></div>`).join('') || '<p class="empty">No active bins.</p>'}</div>
-    </div>`;
-  drawQRs(active);
+    <div class="card" id="qrsec">${qrSection(active)}</div>`;
+  drawQRs(qrFiltered(active));
+}
+/* QR cards can be filtered by site, building, floor and stream before printing; the filter lives for the session */
+let QRF = { site: '', building: '', floor: '', stream: '' };
+function qrFiltered(active){
+  return active.filter(b => (!QRF.site || b.site === QRF.site) && (!QRF.building || b.building === QRF.building) && (!QRF.floor || b.floor === QRF.floor) && (!QRF.stream || b.stream === QRF.stream));
+}
+function qrSection(active){
+  const bySite = active.filter(b => !QRF.site || b.site === QRF.site);
+  const byBld = bySite.filter(b => !QRF.building || b.building === QRF.building);
+  if (QRF.building && !bySite.some(b => b.building === QRF.building)) QRF.building = '';
+  if (QRF.floor && !byBld.some(b => b.floor === QRF.floor)) QRF.floor = '';
+  const sel = (k, label, vals, isStream) => `<select class="qrf" onchange="QRF.${k}=this.value;${k === 'site' ? "QRF.building='';QRF.floor='';" : k === 'building' ? "QRF.floor='';" : ''}refreshQr()"><option value="">All ${label}</option>${uniq(vals).filter(Boolean).map(v => `<option value="${esc(v)}" ${QRF[k] === v ? 'selected' : ''}>${esc(isStream ? sname(v) : v)}</option>`).join('')}</select>`;
+  const shown = qrFiltered(active);
+  const filters = `<div class="qrfilters noprint">${sel('site', 'sites', active.map(b => b.site))}${sel('building', 'buildings', bySite.map(b => b.building))}${sel('floor', 'floors', byBld.map(b => b.floor))}${sel('stream', 'streams', active.map(b => b.stream), true)}${(QRF.site || QRF.building || QRF.floor || QRF.stream) ? `<button class="btn sec sm" onclick="QRF={site:'',building:'',floor:'',stream:''};refreshQr()">Clear</button>` : ''}</div>`;
+  return `
+      <div class="noprint rowhead"><h2 style="margin:0">QR cards <span class="subtle" style="font-weight:600">(${shown.length} of ${active.length} active bins)</span></h2><button class="btn sm" onclick="window.print()" ${shown.length ? '' : 'disabled'}>Print ${shown.length === active.length ? 'all' : 'these'} ${shown.length} card${shown.length === 1 ? '' : 's'}</button></div>
+      <p class="faint noprint">Choose a site, building, floor or stream to print a batch. Print on A4, cut, stick one card on each bin.</p>
+      ${filters}
+      <div class="qrgrid">${shown.map((b, i) => `<div class="qrcard" id="qc${i}"><div class="id">${esc(b.id)}</div><div class="where"><div class="w1">${esc(joinDot([b.site, b.building]))}</div><div class="w2">${esc(joinDot([b.floor, b.location]))}</div></div><div class="q" id="q${i}"></div><span class="stream">${esc(sname(b.stream))}</span><div class="how">Scan · Photo inside bin · Photo of bag · Submit</div><div class="brand"><img class="bw" src="img/wastek.png" alt="WASTEK"><div class="pb">Powered by</div><img class="bf" src="img/farnek.png" alt="Farnek"></div><div class="acts noprint"><button class="btn sec sm" onclick="dlCard(${i}, '${esc(b.id)}')">Download PNG</button><button class="btn sec sm" onclick="printCard(${i})">Print this card</button></div></div>`).join('') || `<p class="empty">${active.length ? 'No bins match this filter.' : 'No active bins.'}</p>`}</div>`;
+}
+function refreshQr(){
+  const active = JSON.parse(RENDERED_BINS || '[]').filter(b => b.active);
+  const el = $('#qrsec'); if (!el) return;
+  el.innerHTML = qrSection(active); drawQRs(qrFiltered(active));
 }
 /* QR codes: drawn at once when the library is loaded, otherwise after it loads (it is not loaded on the capture page) */
 function drawQRs(active){
