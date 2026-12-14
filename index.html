@@ -359,6 +359,7 @@
 .dx-ax2{font-size:12px;color:var(--subtle);text-align:center}
 .dx-tb{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 70px 90px minmax(90px,.8fr);gap:14px;align-items:center;padding:9px 8px;border-radius:8px;font-size:13px}.dx-thd{font-size:12px;font-weight:600;color:var(--subtle)}
 @media (max-width:900px){.dx-hero,.dx-g2,.dx-g3,.dx-split,.dx-mat{grid-template-columns:1fr}.dx-keys{grid-template-columns:1fr 1fr}}
+.dx-row.dx-fl{background:#F7F8F7;margin-top:6px}.dx-row.dx-fl.on{background:#EDF5F0}.dx-row.dx-sub{padding-left:28px}
 </style>
 </head>
 <body>
@@ -805,7 +806,7 @@ function loadScript(src){
 /* ================= ADMIN SHELL ================= */
 let D = null, IMG = {}, CH = {}, PAGE = ROUTES[h] || 'dash', F = { period: '30', from: '', to: '', company: '', site: '', building: '', floor: '', stream: '', bin: '' };
 let REQ = 0, RENDERED_BINS = null, RENDERED_SITES = null, AIMSG = '';
-const PAGES = [['dash', 'Dashboard'], ['comp', 'Composition and Contamination'], ['materials', 'Materials and diversion'], ['queue', 'Inspection Queue'], ['bins', 'Bins and QR cards'], ['library', 'Material library'], ['config', 'Configuration'], ['how', 'How it works']];
+const PAGES = [['dash', 'Dashboard'], ['queue', 'Inspection Queue'], ['bins', 'Bins and QR cards'], ['library', 'Material library'], ['config', 'Configuration'], ['how', 'How it works']];
 /* customer logins: results pages, their own sites and bins (Setup), and How it works */
 const CUST_PAGES = [['dash', 'Dashboard'], ['setup', 'Setup'], ['how', 'How it works']];
 const CUST_REDIRECT = { bins: 'setup', config: 'setup' };
@@ -2249,7 +2250,7 @@ function dxParts(subs){
   subs.filter(s => s.aiStatus === 'Done').forEach(s => { const L = locOf(s); (s.materials || []).forEach(m => {
     const v = Number(m.share_pct) || 0; if (v <= 0) return;
     const name = String(m.material || '').trim() || 'Unnamed', bc = belongsCode(m, s), mis = !m.belongs;
-    parts.push({ k: lc(name), name, v, mis, bc, s, lk: L.key, loc: L.label, st: s.stream, lost: mis ? (bc === 'OF' ? 'C' : RECOVERABLE.includes(bc) ? 'R' : '') : '', ok: !mis && RECOVERABLE.includes(bc) });
+    parts.push({ k: lc(name), name, v, mis, bc, s, lk: L.key, loc: L.label, fl: L.floor || 'No floor', fk: 'F:' + (L.floor || ''), ln: subLoc(s) || s.binId, st: s.stream, lost: mis ? (bc === 'OF' ? 'C' : RECOVERABLE.includes(bc) ? 'R' : '') : '', ok: !mis && RECOVERABLE.includes(bc) });
   }); });
   return parts;
 }
@@ -2348,30 +2349,38 @@ function dxItems(subs, parts){
   return dxSplit(rows, `<span>Item</span><span>Share of volume</span><span>Right bin</span>`, det);
 }
 function dxPlaces(subs, parts){
-  const total = dxSum(parts), places = dxGroup(parts, 'lk', 'loc'); if (!places.length) return `<div class="card">${dxEmpty('No scored inspections in this period')}</div>`;
-  const sel = places.find(g => g.k === DSEL.places) || places[0];
-  const rows = places.map(g => { const right = 100 - dxPct(g.mis, g.v), top = dxGroup(g.parts, 'k', 'name')[0];
-    return `<button class="dx-row noth ${g === sel ? 'on' : ''}" onclick="dxPick('places','${esc(g.k)}')"><span class="dx-nm"><b>${esc(g.name)}</b><span class="faint">Mostly ${esc(top.name)}</span></span><span class="dx-c2">${dxBar(dxPct(g.v, places[0].v))}<b>${dxP(dxPct(g.v, total))}</b></span><span>${dxChip(dxP(right), dxRightCol(right))}</span></button>`; }).join('');
+  const total = dxSum(parts), places = dxGroup(parts, 'lk', 'ln'); if (!places.length) return `<div class="card">${dxEmpty('No scored inspections in this period')}</div>`;
+  /* floors are rows of their own; the locations of each floor sit under it. Click a floor or a location. */
+  const floors = dxGroup(parts, 'fk', 'fl');
+  const all = floors.concat(places), sel = all.find(g => g.k === DSEL.places) || floors[0];
+  const isFloor = sel.k.indexOf('F:') === 0;
+  const line = (g, floor) => { const right = 100 - dxPct(g.mis, g.v), top = dxGroup(g.parts, 'k', 'name')[0];
+    return `<button class="dx-row noth ${floor ? 'dx-fl' : 'dx-sub'} ${g === sel ? 'on' : ''}" onclick="dxPick('places','${esc(g.k)}')"><span class="dx-nm"><b>${esc(g.name)}</b><span class="faint">${floor ? new Set(g.parts.map(p => p.lk)).size + ' locations' : 'Mostly ' + esc(top.name)}</span></span><span class="dx-c2">${dxBar(dxPct(g.v, floor ? floors[0].v : places[0].v), floor ? 'var(--ink)' : '#8A948F')}<b>${dxP(dxPct(g.v, total))}</b></span><span>${dxChip(dxP(right), dxRightCol(right))}</span></button>`; };
+  const rows = floors.map(f => line(f, true) + places.filter(p => p.parts[0].fk === f.k).map(p => line(p, false)).join('')).join('');
   const items = dxGroup(sel.parts, 'k', 'name'), lost = dxGroup(sel.parts.filter(p => p.lost), 'k', 'name');
-  const binRows = [...groupBy(subs.filter(s => s.aiStatus === 'Done' && locOf(s).key === sel.k), s => s.binId).entries()].map(([id, list]) => { const r = avgRate(list), b = band(r, list[0].stream); return `<div class="dx-line"><span class="dx-nm">${esc(id)} · ${esc(sname(list[0].stream))}</span>${dxBar(r, BAND_EDGE[b])}<b>${pct(r)}</b></div>`; }).join('');
-  const det = `<h2 style="margin:0">${esc(sel.name)}</h2><div class="faint">${sel.subs} scored inspections</div>
+  const inSel = s => { const L = locOf(s); return isFloor ? 'F:' + (L.floor || '') === sel.k : L.key === sel.k; };
+  const binRows = [...groupBy(subs.filter(s => s.aiStatus === 'Done' && inSel(s)), s => s.binId).entries()].map(([id, list]) => ({ id, list, r: avgRate(list) })).sort((a, b) => b.r - a.r).map(x => { const b = band(x.r, x.list[0].stream); return `<button class="dx-line dx-btn" onclick="openLatest('${esc(x.id)}')"><span class="dx-nm">${isFloor ? esc(subLoc(x.list[0]) || x.id) + ' · ' : ''}${esc(sname(x.list[0].stream))}<span class="faint"> · ${esc(x.id)}</span></span>${dxBar(x.r, BAND_EDGE[b])}<b>${pct(x.r)}</b></button>`; }).join('');
+  const zones = isFloor ? places.filter(p => p.parts[0].fk === sel.k) : [];
+  const det = `<h2 style="margin:0">${esc(isFloor ? sel.name : sel.parts[0].loc)}</h2><div class="faint">${isFloor ? 'Whole floor · ' : ''}${sel.subs} scored inspections</div>
     <div class="dx-big2" style="margin-top:12px"><div><div class="dx-num sm">${dxP(dxPct(sel.v, total))}</div><div class="faint">of all volume</div></div><div><div class="dx-num sm">${dxP(100 - dxPct(sel.mis, sel.v))}</div><div class="faint">in the right bin</div></div><div><div class="dx-num sm">${dxP(dxPct(sel.lost, sel.v))}</div><div class="faint">recoverable but lost</div></div></div>
+    ${isFloor ? `<h3>Locations on this floor</h3>${zones.map(z => `<button class="dx-line dx-btn" onclick="dxPick('places','${esc(z.k)}')"><span class="dx-nm">${esc(z.name)}</span>${dxBar(dxPct(z.v, zones[0].v), DX_OK)}<b>${dxP(dxPct(z.v, sel.v))}</b></button>`).join('')}` : ''}
     <h3>What it generates</h3>${items.slice(0, 8).map(l => `<button class="dx-line dx-btn" onclick="dxPick('items','${esc(l.k)}')"><span class="dx-nm">${esc(l.name)}</span>${dxBar(dxPct(l.v, items[0].v), colorFor(l.name))}<b>${dxP(dxPct(l.v, sel.v))}</b></button>`).join('')}
     <h3>What is lost here</h3>${lost.length ? lost.slice(0, 6).map(l => `<div class="dx-line"><span class="dx-nm">${esc(l.name)}</span>${dxBar(dxPct(l.v, lost[0].v), l.parts[0].lost === 'C' ? DX_COM : DX_REC)}<b>${dxP(dxPct(l.v, sel.v))}</b></div>`).join('') : '<div class="faint">Nothing recoverable in the wrong bin</div>'}
     <h3>Its bins, out-of-place rate</h3>${binRows}
     <h3>Photos</h3>${dxEvidence(sel.parts.map(p => p.s), 8)}`;
-  return dxSplit(rows, `<span>Place</span><span>Share of volume</span><span>Right bin</span>`, det);
+  return dxSplit(rows, `<span>Floor and location</span><span>Share of volume</span><span>Right bin</span>`, det);
 }
 function dxBins(subs, parts){
   const streams = dxGroup(parts, 'st', 'st'); if (!streams.length) return `<div class="card">${dxEmpty('No scored inspections in this period')}</div>`;
   const sel = streams.find(g => g.k === DSEL.bins) || streams[0];
   const rows = streams.map(g => { const r = dxPct(g.mis, g.v), b = band(r, g.k);
     return `<button class="dx-row noth ${g === sel ? 'on' : ''}" onclick="dxPick('bins','${esc(g.k)}')"><span class="dx-nm"><b>${esc(sname(g.k))}</b><span class="faint">${g.subs} scored inspections</span></span><span class="dx-c2">${dxBar(r, BAND_EDGE[b])}<b>${dxP(r)}</b></span><span>${bandPill(b)}</span></button>`; }).join('');
-  const bad = dxGroup(sel.parts.filter(p => p.mis), 'k', 'name'), t = thresholds(sel.k);
+  const bad = dxGroup(sel.parts.filter(p => p.mis), 'k', 'name'), inside = dxGroup(sel.parts, 'k', 'name'), t = thresholds(sel.k);
   const binRows = [...groupBy(subs.filter(s => s.aiStatus === 'Done' && s.stream === sel.k), s => s.binId).entries()].map(([id, list]) => ({ id, r: avgRate(list), loc: locOf(list[0]).label, n: list.length })).sort((a, b) => b.r - a.r)
     .map(x => { const b = band(x.r, sel.k); return `<button class="dx-line dx-btn" onclick="openLatest('${esc(x.id)}')"><span class="dx-nm">${esc(x.loc)}<span class="faint"> · ${esc(x.id)}</span></span>${dxBar(x.r, BAND_EDGE[b])}<b>${pct(x.r)}</b></button>`; }).join('');
   const det = `<h2 style="margin:0">${esc(sname(sel.k))} bins</h2><div class="faint">Bands: green up to ${t[0]}%, yellow up to ${t[1]}%, amber up to ${t[2]}%, red above</div>
-    <div class="dx-big2" style="margin-top:12px"><div><div class="dx-num sm">${dxP(dxPct(sel.mis, sel.v))}</div><div class="faint">of the volume does not belong</div></div></div>
+    <div class="dx-big2" style="margin-top:12px"><div><div class="dx-num sm">${dxP(dxPct(sel.mis, sel.v))}</div><div class="faint">of the volume does not belong</div></div><div><div class="dx-num sm">${inside.length}</div><div class="faint">materials found</div></div><div><div class="dx-num sm">${sel.subs}</div><div class="faint">scored inspections</div></div></div>
+    <h3>What is inside</h3>${inside.slice(0, 10).map(l => { const okv = dxSum(l.parts, p => !p.mis) >= l.v / 2; return `<button class="dx-line dx-btn" onclick="dxPick('items','${esc(l.k)}')"><span class="dx-nm">${esc(l.name)}</span>${dxBar(dxPct(l.v, inside[0].v), okv ? DX_OK : '#C8382E')}<b>${dxP(dxPct(l.v, sel.v))}</b></button>`; }).join('')}<div class="dx-leg"><span><i class="dx-dot" style="background:${DX_OK}"></i>Belongs</span><span><i class="dx-dot" style="background:#C8382E"></i>Does not belong</span>${inside.length > 10 ? `<span>${inside.length - 10} more in Items</span>` : ''}</div>
     <h3>What is contaminating it</h3>${bad.length ? bad.slice(0, 8).map(l => { const where = dxGroup(l.parts, 'lk', 'loc')[0]; return `<button class="dx-line dx-btn" onclick="dxPick('items','${esc(l.k)}')"><span class="dx-nm">${esc(l.name)}<span class="faint"> · ${esc(where.name)}</span></span>${dxBar(dxPct(l.v, bad[0].v), '#C8382E')}<b>${dxP(dxPct(l.v, sel.v))}</b></button>`; }).join('') : '<div class="faint">Nothing out of place</div>'}
     <h3>Each bin</h3>${binRows}
     <h3>Photos</h3>${dxEvidence(sel.parts.filter(p => p.mis).map(p => p.s), 8)}`;
