@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WASTEK Vision</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1F4F3F">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="WASTEK Vision">
+<link rel="apple-touch-icon" href="img/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- fonts load without blocking the first paint (capture page renders with fallback fonts first) -->
@@ -289,6 +295,14 @@
 .logout { padding:6px 10px 8px; } .logout .btn { width:100%; }
 @media (max-width:760px){ .logout { display:none; } }
 .nav-logout { display:none; } @media (max-width:760px){ .nav-logout { display:inline-flex; } }
+.qbar{display:none;margin:12px auto 0;width:calc(100% - 32px);max-width:528px;box-sizing:border-box;padding:10px 14px;border-radius:10px;background:var(--tint);color:var(--ink);font-size:14px;line-height:1.4;align-items:center;gap:8px;flex-wrap:wrap}
+.qbar.show{display:flex}
+.qbar.off{background:#FFF4D6;color:#6B4E00}
+.qbar.bad{background:#FDE8E6;color:#7A2219}
+.qbar .btn.sm{padding:6px 10px}
+.qdone{margin-top:10px;font-size:15px;color:var(--subtle);display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.qdone.ok{color:var(--green)}.qdone.wait{color:#6B4E00}.qdone.bad{color:var(--red)}
+.qrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -317,7 +331,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 async function api(action, payload){
   let r;
   try { r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action }, payload || {})) }); }
-  catch (e) { throw new Error('No connection to the server. Check internet and try again.'); }
+  catch (e) { const ne = new Error('No connection to the server. Check internet and try again.'); ne.network = true; throw ne; }
   let j; try { j = await r.json(); } catch (e) { throw new Error('Server returned an unexpected reply (' + r.status + ')'); }
   if (!j.ok) throw new Error(j.error || 'Request failed');
   return j.data;
@@ -441,8 +455,9 @@ function compress(file, maxSide, quality){
 
 /* ================= CAPTURE (cleaner phone) ================= */
 async function renderCapture(){
-  $('#root').innerHTML = `<div class="caphd"><img src="img/wastek.png" alt="WASTEK" class="cap-wm"></div><div class="cap" id="main"><div class="cstep"><span class="spin"></span> Loading...</div></div>`;
+  $('#root').innerHTML = `<div class="caphd"><img src="img/wastek.png" alt="WASTEK" class="cap-wm"></div><div class="qbar" id="qbar"></div><div class="cap" id="main"><div class="cstep"><span class="spin"></span> Loading...</div></div>`;
   const m = $('#main');
+  qBar(); syncQueue();
   /* fire the bin check at once: it also wakes the backend before the cleaner presses Submit */
   const pending = call('getBin', APP.binId);
   const badBin = bin => !bin ? `Bin "${esc(APP.binId)}" is not registered. Please tell your supervisor.` : !bin.active ? `Bin ${esc(bin.id)} is not active in the pilot.` : '';
@@ -541,27 +556,118 @@ function upStatus(n){
   else { el.className = 'upst bad'; el.innerHTML = `Upload failed. <button class="btn sec sm" onclick="startUpload(${n})">Retry</button>`; }
 }
 async function submit(){
-  const t0 = performance.now();
   const btn = $('#submit'); btn.disabled = true;
-  const spin = '<span class="spin" style="border-top-color:#fff;border-color:rgba(255,255,255,.4)"></span> ';
   const cleaner = $('#cleaner').value.trim(); LS.set('wv_cleaner', cleaner);
   const fillEl = $('#fill .chip.on');
-  try {
-    /* a failed upload is tried again; one still in flight is awaited */
-    [1, 2].forEach(n => { if (!UP[n] || UP[n].state === 'fail') startUpload(n); });
-    if (UP[1].state !== 'ok' || UP[2].state !== 'ok') btn.innerHTML = spin + 'Uploading 2 photos...';
-    const ids = await Promise.all([UP[1].p, UP[2].p]);
-    btn.innerHTML = spin + 'Saving...';
-    const r = await api('submitRefs', { binId: BIN.id, cleaner, fill: fillEl ? fillEl.textContent : '', note: $('#note').value, photo1Id: ids[0], photo2Id: ids[1] });
-    const secs = ((performance.now() - t0) / 1000).toFixed(1);
-    $('#main').innerHTML = `<div class="cstep ok-screen"><div class="big">✓</div><h1>Done. Thank you.</h1><p class="subtle">${esc(BIN.id)} · ${esc(fmtTime(r.time))}</p><p class="faint">Ref ${esc(r.id)}</p><p style="font-size:16px;margin-top:16px"><b>Next bin:</b> scan the QR card on the next bin.</p><div style="height:8px"></div><button class="btn sec" onclick="location.reload()">Submit another for this bin</button></div>
-      <p class="faint" style="text-align:center">Saved in ${secs} s</p>`;
-  } catch (e) {
-    /* photos stay ready, the cleaner only presses Retry */
-    $('#msg').innerHTML = `<div class="err">Upload failed: ${esc(e.message)}. Your photos are kept. Press Retry.</div>`;
-    btn.disabled = false; btn.textContent = 'Retry';
-  }
+  const item = {
+    key: 'q' + Date.now() + Math.random().toString(36).slice(2, 7),
+    binId: BIN.id, where: joinDot([BIN.site, BIN.building, BIN.floor, BIN.location]), stream: BIN.stream,
+    cleaner, fill: fillEl ? fillEl.textContent : '', note: $('#note').value,
+    takenAt: new Date().toISOString(), photos: { 1: PHOTOS[1], 2: PHOTOS[2] }, ids: {}, tries: 0, err: ''
+  };
+  /* photos already uploaded while the cleaner filled the form are not sent twice */
+  [1, 2].forEach(n => { if (UP[n] && UP[n].state === 'ok' && UP[n].id) item.ids[n] = UP[n].id; });
+  try { await qPut(item); }
+  catch (e) { $('#msg').innerHTML = `<div class="err">Could not save on this phone: ${esc(e.message)}</div>`; btn.disabled = false; return; }
+  const t0 = performance.now();
+  $('#main').innerHTML = `<div class="cstep ok-screen"><div class="big">✓</div><h1>Done. Thank you.</h1><p class="subtle">${esc(BIN.id)} · ${esc(fmtTime(item.takenAt))}</p><div id="qdone" class="qdone"><span class="spin"></span> Uploading...</div><p style="font-size:16px;margin-top:16px"><b>Next bin:</b> scan the QR card on the next bin.</p><div style="height:8px"></div><button class="btn sec" onclick="location.reload()">Submit another for this bin</button></div>`;
+  QWATCH = { key: item.key, t0 };
+  syncQueue();
 }
+
+/* ================= OFFLINE QUEUE =================
+   Every inspection is saved on the phone first (IndexedDB), then uploaded: at once when there is a
+   connection, otherwise the next time the page is open with one. A retried upload carries the same
+   capture time, so the server treats it as the same inspection and nothing is saved twice. */
+const QDB = { name: 'wv', store: 'queue' };
+function qOpen(){
+  return new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error('This browser cannot store photos offline.'));
+    const r = indexedDB.open(QDB.name, 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore(QDB.store, { keyPath: 'key' }); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error || new Error('Storage error'));
+  });
+}
+function qTx(mode, fn){
+  return qOpen().then(db => new Promise((res, rej) => {
+    const tx = db.transaction(QDB.store, mode), st = tx.objectStore(QDB.store);
+    const req = fn(st);
+    tx.oncomplete = () => { db.close(); res(req && req.result); };
+    tx.onerror = () => { db.close(); rej(tx.error || new Error('Storage error')); };
+    tx.onabort = () => { db.close(); rej(tx.error || new Error('Storage error')); };
+  }));
+}
+const qPut = item => qTx('readwrite', st => st.put(item));
+const qDel = key => qTx('readwrite', st => st.delete(key));
+const qAll = () => qTx('readonly', st => st.getAll()).then(a => (a || []).sort((x, y) => x.takenAt < y.takenAt ? -1 : 1)).catch(() => []);
+
+let SYNCING = false, QWATCH = null, QSTATE = { n: 0, failed: 0, busy: '' };
+async function syncQueue(force){
+  if (SYNCING) return;
+  SYNCING = true;
+  try {
+    const items = await qAll();
+    const todo = items.filter(it => force || !it.err);
+    QSTATE.n = items.length; QSTATE.failed = items.filter(it => it.err).length; qBar();
+    let i = 0;
+    for (const it of todo) {
+      i++;
+      QSTATE.busy = `Uploading ${i} of ${todo.length}...`; qBar();
+      try {
+        for (const n of [1, 2]) {
+          if (it.ids[n]) continue;
+          const r = await api('uploadPhoto', { binId: it.binId, which: n, photo: it.photos[n] });
+          it.ids[n] = r.fileId; await qPut(it);
+        }
+        const r = await api('submitRefs', { binId: it.binId, cleaner: it.cleaner, fill: it.fill, note: it.note, photo1Id: it.ids[1], photo2Id: it.ids[2], takenAt: it.takenAt });
+        await qDel(it.key);
+        qDoneMsg(it.key, 'ok', r);
+      } catch (e) {
+        if (e.network) { qDoneMsg(it.key, 'offline'); break; }   /* no connection: keep everything, try later */
+        it.tries = (it.tries || 0) + 1;
+        if (/Photo not found/i.test(e.message) && it.tries < 4) { it.ids = {}; it.err = ''; } /* photo was lost: send it again next time */
+        else it.err = e.message;
+        await qPut(it);
+        qDoneMsg(it.key, 'fail', e);
+      }
+    }
+    const left = await qAll();
+    QSTATE.n = left.length; QSTATE.failed = left.filter(it => it.err).length;
+  } finally { SYNCING = false; QSTATE.busy = ''; qBar(); }
+}
+function qDoneMsg(key, state, x){
+  if (!QWATCH || QWATCH.key !== key) return;
+  const el = $('#qdone'); if (!el) return;
+  if (state === 'ok') { el.className = 'qdone ok'; el.innerHTML = `✓ Uploaded in ${((performance.now() - QWATCH.t0) / 1000).toFixed(1)} s <span class="faint">· Ref ${esc(x.id)}</span>`; }
+  else if (state === 'offline') { el.className = 'qdone wait'; el.textContent = 'No connection. Saved on this phone, it uploads by itself when the phone is connected.'; }
+  else { el.className = 'qdone bad'; el.textContent = 'Not accepted: ' + x.message + ' Tell your supervisor.'; }
+}
+/* the bar above the capture form: connection state, waiting uploads, failures */
+function qBar(){
+  const el = $('#qbar'); if (!el) return;
+  const online = navigator.onLine !== false;
+  let html = '';
+  if (QSTATE.busy) html = `<span class="spin"></span> ${esc(QSTATE.busy)}`;
+  else if (QSTATE.n) {
+    const ok = QSTATE.n - QSTATE.failed;
+    const parts = [];
+    if (ok) parts.push(`${ok} inspection${ok > 1 ? 's' : ''} waiting to upload`);
+    if (QSTATE.failed) parts.push(`${QSTATE.failed} not accepted`);
+    html = `${esc(parts.join(' · '))} <button class="btn sec sm" onclick="syncQueue(true)">Upload now</button>${QSTATE.failed ? ` <button class="btn sec sm" onclick="qShowFailed()">Details</button>` : ''}`;
+  }
+  else if (!online) html = 'No connection. Photos are saved on this phone and upload later.';
+  el.className = 'qbar' + (html ? ' show' : '') + (!online ? ' off' : '') + (QSTATE.failed && !QSTATE.busy ? ' bad' : '');
+  el.innerHTML = html;
+}
+async function qShowFailed(){
+  const items = (await qAll()).filter(it => it.err);
+  const rows = items.map(it => `<div class="qrow"><div><b>${esc(it.binId)}</b> · ${esc(fmtTime(it.takenAt))}<div class="faint">${esc(it.err)}</div></div><button class="btn sec sm" onclick="qDiscard('${esc(it.key)}')">Discard</button></div>`).join('');
+  openModal(`<h3>Not accepted by the server</h3><p class="subtle">These inspections stay on this phone. Retry after your supervisor fixes the bin, or discard them.</p>${rows || '<p class="faint">Nothing here.</p>'}<div class="row" style="margin-top:12px"><button class="btn" onclick="closeModal();syncQueue(true)">Retry all</button><button class="btn sec" onclick="closeModal()">Close</button></div>`);
+}
+async function qDiscard(key){ await qDel(key); closeModal(); syncQueue(); }
+window.addEventListener('online', () => { qBar(); syncQueue(); });
+window.addEventListener('offline', qBar);
+if (APP.view === 'capture') setInterval(() => { if (navigator.onLine !== false) syncQueue(); }, 60000);
 
 /* ================= ADMIN SHELL ================= */
 let D = null, IMG = {}, CH = {}, PAGE = ROUTES[h] || 'comp', F = { period: '30', from: '', to: '', company: '', site: '', building: '', floor: '', stream: '', bin: '' };
@@ -1983,6 +2089,8 @@ window.addEventListener('hashchange', () => {
   if (nh.startsWith('#bin=') || APP.view === 'capture') { location.reload(); return; }
   PAGE = ROUTES[nh] || 'comp'; closeModal(); renderAdmin(false); window.scrollTo(0, 0);
 });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (APP.view !== 'capture') syncQueue();
 Promise.resolve().then(() => (APP.view === 'capture' ? renderCapture : renderAdmin)(true)).catch(e => { $('#root').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
 </script>
 </body>

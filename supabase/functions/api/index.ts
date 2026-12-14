@@ -625,7 +625,12 @@ class Api {
     if (String(payload.photo1Id) === String(payload.photo2Id)) throw new Error("The two photos must be different files.");
     await this.checkPilotFile_(payload.photo1Id);
     await this.checkPilotFile_(payload.photo2Id);
-    return await this.appendSubmission_(bin, payload, String(payload.photo1Id), String(payload.photo2Id), new Date());
+    /* takenAt: capture time sent by a phone that queued the inspection offline (kept within the last 30 days) */
+    const now = new Date();
+    let when = now;
+    const t = payload.takenAt ? new Date(String(payload.takenAt)) : null;
+    if (t && !isNaN(t.getTime()) && t.getTime() < now.getTime() + 5 * 60000 && now.getTime() - t.getTime() < 30 * 86400000) when = t;
+    return await this.appendSubmission_(bin, payload, String(payload.photo1Id), String(payload.photo2Id), when, !!payload.takenAt);
   }
 
   /** Throws unless the object exists in the photos bucket with a pilot path. */
@@ -639,7 +644,7 @@ class Api {
   }
 
   /** Inserts one submission. Used by submit (old) and submitRefs (new). */
-  async appendSubmission_(bin: Any, payload: Any, photo1Id: string, photo2Id: string, now: Date) {
+  async appendSubmission_(bin: Any, payload: Any, photo1Id: string, photo2Id: string, now: Date, queued = false) {
     const id = "S" + subStamp_(now) + "-" + bin.id;
     const res = await this.sb.from("submissions").insert({
       id, ts: now.toISOString(), bin_id: bin.id, site: bin.site, building: bin.building, floor: bin.floor,
@@ -650,7 +655,11 @@ class Api {
       photo1: photo1Id, photo2: photo2Id, ai_status: "Pending",
     });
     if (res.error) {
-      if (res.error.code === "23505") throw new Error("This bin was submitted a second ago. Wait a moment and try again.");
+      if (res.error.code === "23505") {
+        /* a queued inspection retried after a lost reply: the same capture time gives the same id, so it is already saved */
+        if (queued) return { id: id, time: now.toISOString(), duplicate: true };
+        throw new Error("This bin was submitted a second ago. Wait a moment and try again.");
+      }
       throw new Error(res.error.message);
     }
     return { id: id, time: now.toISOString() };

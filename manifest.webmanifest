@@ -1,0 +1,14 @@
+{
+  "name": "WASTEK Vision",
+  "short_name": "WASTEK Vision",
+  "description": "Waste Data Intelligence. Bin inspection capture and dashboard.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1F4F3F",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
