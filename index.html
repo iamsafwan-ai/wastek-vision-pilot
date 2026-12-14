@@ -360,6 +360,8 @@
 .dx-tb{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 70px 90px minmax(90px,.8fr);gap:14px;align-items:center;padding:9px 8px;border-radius:8px;font-size:13px}.dx-thd{font-size:12px;font-weight:600;color:var(--subtle)}
 @media (max-width:900px){.dx-hero,.dx-g2,.dx-g3,.dx-split,.dx-mat{grid-template-columns:1fr}.dx-keys{grid-template-columns:1fr 1fr}}
 .dx-row.dx-fl{background:#F7F8F7;margin-top:6px}.dx-row.dx-fl.on{background:#EDF5F0}.dx-row.dx-sub{padding-left:28px}
+.hx-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin-bottom:16px}.hx-card{position:relative;border-radius:14px;margin:0}.hx-dot{position:absolute;top:18px;right:18px;width:12px;height:12px;border-radius:50%}.hx-tb{grid-template-columns:minmax(0,2fr) 130px 90px 150px}
+@media (max-width:1100px){.hx-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -372,7 +374,7 @@
   const h = location.hash || '';
   /* capture link: #bin=ID&s=site&b=building&f=floor&l=location&st=stream code (older links carry only #bin=ID) */
   const HP = new URLSearchParams(h.startsWith('#bin=') ? h.slice(1) : '');
-  const ROUTES = { '#comp': 'comp', '#materials': 'materials', '#insights': 'comp', '#queue': 'queue', '#bins': 'bins', '#library': 'library', '#config': 'config', '#how': 'how', '#setup': 'setup', '#dash': 'dash' };
+  const ROUTES = { '#comp': 'comp', '#materials': 'materials', '#insights': 'comp', '#queue': 'queue', '#bins': 'bins', '#library': 'library', '#config': 'config', '#how': 'how', '#setup': 'setup', '#dash': 'dash', '#health': 'health' };
   const APP = {
     view: h.startsWith('#bin=') ? 'capture' : h === '#scan' ? 'scan' : 'admin',
     binId: HP.get('bin') || '',
@@ -472,6 +474,7 @@ const PALETTE = ['#E53935','#1E88E5','#FDD835','#8E24AA','#FB8C00','#9E9E9E','#A
 function colorFor(material){ if (!colorFor.map) colorFor.map = {}; const k = String(material).toLowerCase(); if (!colorFor.map[k]) colorFor.map[k] = PALETTE[Object.keys(colorFor.map).length % PALETTE.length]; return colorFor.map[k]; }
 const segStyle = (col, oop) => oop ? `background:repeating-linear-gradient(45deg, rgba(255,255,255,.75) 0 2px, transparent 2px 6px), ${col}` : `background:${col}`;
 const ICON = {
+  health: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>',
   dash: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="3" width="8" height="6" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><rect x="3" y="15" width="8" height="6" rx="1.5"/></svg>',
   comp: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   materials: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>',
@@ -806,7 +809,7 @@ function loadScript(src){
 /* ================= ADMIN SHELL ================= */
 let D = null, IMG = {}, CH = {}, PAGE = ROUTES[h] || 'dash', F = { period: '30', from: '', to: '', company: '', site: '', building: '', floor: '', stream: '', bin: '' };
 let REQ = 0, RENDERED_BINS = null, RENDERED_SITES = null, AIMSG = '';
-const PAGES = [['dash', 'Dashboard'], ['queue', 'Inspection Queue'], ['bins', 'Bins and QR cards'], ['library', 'Material library'], ['config', 'Configuration'], ['how', 'How it works']];
+const PAGES = [['dash', 'Dashboard'], ['health', 'Health check'], ['queue', 'Inspection Queue'], ['bins', 'Bins and QR cards'], ['library', 'Material library'], ['config', 'Configuration'], ['how', 'How it works']];
 /* customer logins: results pages, their own sites and bins (Setup), and How it works */
 const CUST_PAGES = [['dash', 'Dashboard'], ['setup', 'Setup'], ['how', 'How it works']];
 const CUST_REDIRECT = { bins: 'setup', config: 'setup' };
@@ -868,7 +871,7 @@ function renderPage(){
   }
   const needsD = PAGE !== 'how';
   if (needsD && !D) { $('#main').innerHTML = loadingCard(); return; }
-  ({ dash: renderDash, comp: renderComp, materials: renderMaterials, queue: renderQueue, library: renderLibrary, config: renderConfig, how: renderHow }[PAGE] || renderComp)();
+  ({ health: renderHealth, dash: renderDash, comp: renderComp, materials: renderMaterials, queue: renderQueue, library: renderLibrary, config: renderConfig, how: renderHow }[PAGE] || renderComp)();
 }
 /* Show cached data at once, then refresh from the API in the background. */
 async function renderAdmin(reload){
@@ -2411,6 +2414,41 @@ function renderDash(){
     <div class="tabs noprint">${DX_TABS.map(([k, t]) => `<button class="tab ${DTAB === k ? 'on' : ''}" onclick="setDTab('${k}')">${t}</button>`).join('')}</div>
     <div class="dx">${body}</div>`;
   [...document.querySelectorAll('#main .dx-ev')].forEach((img, i) => setPhoto(img, img.dataset.id, img.dataset.url, i < 24));
+}
+
+/* ================= PAGE: Health check (admin) =================
+   Is the pilot running? Photos arriving, scoring keeping up, every bin being inspected. */
+function hxAge(iso){ if (!iso) return null; const t = new Date(iso).getTime(); return isNaN(t) ? null : (Date.now() - t) / 3600000; }
+function hxAgo(h){ if (h === null) return 'never'; if (h < 1) return Math.max(1, Math.round(h * 60)) + ' min ago'; if (h < 48) return Math.round(h) + ' h ago'; return Math.round(h / 24) + ' days ago'; }
+function renderHealth(){
+  const inCo = site => !F.company || companyOf(site) === F.company;
+  const subs = D.submissions.filter(s => inCo(subSite(s))), bins = D.bins.filter(b => b.active && inCo(b.site));
+  const pending = subs.filter(s => s.aiStatus === 'Pending'), errs = subs.filter(s => s.aiStatus === 'Error'), done = subs.filter(s => s.aiStatus === 'Done');
+  const last24 = subs.filter(s => { const a = hxAge(s.time); return a !== null && a <= 24; }).length;
+  const lastIn = subs.reduce((m, s) => { const a = hxAge(s.time); return a !== null && (m === null || a < m) ? a : m; }, null);
+  const lastScore = done.reduce((m, s) => { const a = hxAge(s.analysedAt); return a !== null && (m === null || a < m) ? a : m; }, null);
+  const oldestPending = pending.reduce((m, s) => { const a = hxAge(s.time); return a !== null && (m === null || a > m) ? a : m; }, null);
+  const rows = bins.map(b => { const list = subs.filter(s => s.binId === b.id); const age = list.reduce((m, s) => { const a = hxAge(s.time); return a !== null && (m === null || a < m) ? a : m; }, null);
+    return { b, age, n7: list.filter(s => { const a = hxAge(s.time); return a !== null && a <= 168; }).length, state: age === null ? 2 : age > 48 ? 1 : 0 }; }).sort((x, y) => y.state - x.state || (y.age || 0) - (x.age || 0));
+  const silent = rows.filter(r => r.state === 1).length, never = rows.filter(r => r.state === 2).length;
+  const scoringStuck = oldestPending !== null && oldestPending > 1.5;
+  const light = (ok, warn) => `<i class="hx-dot" style="background:${ok ? '#09B96E' : warn ? '#F2CC4D' : '#C8382E'}"></i>`;
+  const card = (ok, warn, title, big, sub) => `<div class="card hx-card">${light(ok, warn)}<div class="faint">${title}</div><div class="dx-num sm" style="margin:6px 0 4px">${big}</div><div class="faint">${sub}</div></div>`;
+  const chip = r => r.state === 2 ? dxChip('Never inspected', 'RED') : r.state === 1 ? dxChip('Silent over 48 h', 'AMBER') : dxChip('OK', 'GREEN');
+  $('#main').innerHTML = `<div class="phead"><h1>Health check</h1><div class="sub">Is the pilot running: photos arriving, scoring keeping up, every bin being inspected</div></div>
+    <div class="filters noprint">${companies().length > 1 ? `<div class="fld"><label>Customer</label><select onchange="setF('company',this.value)"><option value="">All</option>${companies().map(c => `<option value="${esc(c)}" ${F.company === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>` : ''}<div class="fld"><button class="btn sec" onclick="renderAdmin(true)">Refresh</button></div></div>
+    <div class="hx-grid">
+      ${card(lastIn !== null && lastIn <= 24, lastIn !== null && lastIn <= 48, 'Photos arriving', last24, 'inspections in the last 24 h · last one ' + hxAgo(lastIn))}
+      ${card(!scoringStuck, false, 'Automatic scoring', pending.length, pending.length ? 'waiting to be scored · oldest ' + hxAgo(oldestPending) + (scoringStuck ? ' · scoring may have stopped' : '') : 'nothing waiting · last scored ' + hxAgo(lastScore))}
+      ${card(!errs.length, errs.length <= 2, 'Failed scores', errs.length, errs.length ? 'open the Inspection Queue and press Retry errors' : 'none')}
+      ${card(!silent && !never, !never, 'Bins not inspected', silent + never, `${silent} silent over 48 h · ${never} never inspected · of ${bins.length} active`)}
+      ${card(D.hasKey, false, 'Claude connection', D.hasKey ? 'On' : 'Off', D.hasKey ? 'API key is set' : 'set the key in Configuration')}
+    </div>
+    ${errs.length ? `<div class="card"><h2>Failed scores</h2>${errs.slice(0, 20).map(s => `<button class="dx-line dx-btn" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr) 90px" onclick="detail('${esc(s.id)}')"><span class="dx-nm"><b>${esc(s.binId)}</b></span><span class="dx-nm faint">${esc(s.aiNotes || 'No reason recorded')}</span><b>${esc(hxAgo(hxAge(s.time)))}</b></button>`).join('')}</div>` : ''}
+    <div class="card"><h2>Every active bin</h2><div class="faint" style="margin:-6px 0 12px">Sorted with problems first. Weekends and holidays will show as silent.</div>
+      <div class="dx-tb dx-thd hx-tb"><span>Bin</span><span>Last inspection</span><span>Last 7 days</span><span>Status</span></div>
+      ${rows.map(r => `<div class="dx-tb hx-tb"><span class="dx-nm"><b>${esc(joinDot([r.b.floor, r.b.location]) || r.b.id)}</b><span class="faint"> · ${esc(sname(r.b.stream))} · ${esc(r.b.id)}</span></span><span>${esc(hxAgo(r.age))}</span><span>${r.n7}</span><span>${chip(r)}</span></div>`).join('') || '<div class="empty">No active bins</div>'}</div>
+    <div class="foot">A phone that is holding photos offline cannot be seen from here until it connects. A bin showing silent is the sign to check that cleaner's phone.</div>`;
 }
 
 /* ---------- boot ---------- */
