@@ -55,6 +55,8 @@ const MATERIALS: [string, string][] = [
   ["Coffee capsules / pods", "GW"], ["Tea bags", "OF"], ["Fruit peel and cores", "OF"], ["Glass bottles and jars", "GL"],
   ["Batteries", "HZ"], ["Electronic waste and cables", "EW"], ["Pens and stationery", "GW"], ["Chewing gum and wrappers", "GW"],
   ["Small electronic devices and accessories", "EW"], ["Printer toner and ink cartridges", "EW"],
+  // washroom items (Safwan, 15 Dec 2026): hand-drying tissue can be composted, toilet tissue goes to general waste
+  ["Washroom hand tissue / paper towels", "OF"], ["Toilet tissue", "GW"],
 ];
 const STREAM_CODE: Record<string, string> = { "General waste": "GW", "Mixed recyclables": "MR", "Paper & card": "PC", "Organic/food": "OF", "Glass": "GL", "Hazardous": "HZ", "E-waste": "EW" };
 /* Where a site has no separate Paper & card or Glass stream, those materials belong in Mixed recyclables.
