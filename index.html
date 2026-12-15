@@ -220,6 +220,9 @@
   .mcard .mn { font-weight:600; color:var(--ink); font-size:13px; line-height:1.3; }
   .mcard .mm { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:auto; }
   .mcard .num { font-size:11px; color:var(--faint); margin-left:auto; }
+  .mcard .msel { display:flex; align-items:center; gap:6px; }
+  .mcard .msel select { flex:1; min-width:0; font-size:12px; padding:5px 6px; }
+  .okmsg { background:#E8F5EE; color:#067A48; border:1px solid #BFE3D0; border-radius:8px; padding:9px 12px; margin:0 0 12px; font-size:13px; }
   .tag { display:inline-block; font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:4px; background:#FEF8E4; color:var(--ink); box-shadow:inset 0 0 0 1px var(--yellow); }
   .stream.sm { font-size:11px; padding:2px 8px; }
 
@@ -2224,9 +2227,10 @@ let LIBQ = '';
 function renderLibrary(){
   const cat = D.catalogue || [];
   $('#main').innerHTML = `
-    <div class="phead"><h1>Material library</h1><div class="sub">${cat.length} items. The AI names materials from this list only; the stream decides what counts as out-of-place.</div></div>
+    <div class="phead"><h1>Material library</h1><div class="sub">${cat.length} items. The AI names materials from this list only; the stream decides what counts as out-of-place.${ROLE === 'admin' ? ' Use the list under an item to change its stream.' : ''}</div></div>
     <div class="card"><div class="rowhead"><p class="faint" style="margin:0">Items 1 to ${Math.min(LIB_PHOTOS, cat.length)} are the Concourse D photo catalogue (26 Aug 2026); items marked Proposed are office additions awaiting confirmation.</p>
       <div style="min-width:240px"><input type="text" id="libq" placeholder="Search materials" value="${esc(LIBQ)}" oninput="LIBQ=this.value;libGrid()"></div></div></div>
+    <div id="libmsg"></div>
     <div id="libGrid"></div>`;
   libGrid();
 }
@@ -2239,8 +2243,28 @@ function libGrid(){
       ? `<img class="mph" src="img/materials/m${String(n).padStart(2, '0')}.jpg" alt="${esc(m.material)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;noph&quot;>No photo yet</div>'">`
       : '<div class="noph">No photo yet</div>';
     return `<div class="mcard">${photo}<div class="mb"><div class="mn">${esc(m.material)}</div>
-      <div class="mm"><span class="faint">Belongs in</span><span class="stream sm" style="background:${STREAM_COLOR[st] || '#8A8A8A'}">${esc(sname(st))}</span>${proposed ? '<span class="tag">Proposed</span>' : ''}<span class="num">#${n}</span></div></div></div>`;
+      <div class="mm"><span class="faint">Belongs in</span><span class="stream sm" style="background:${STREAM_COLOR[st] || '#8A8A8A'}">${esc(sname(st))}</span>${proposed ? '<span class="tag">Proposed</span>' : ''}<span class="num">#${n}</span></div>
+      ${ROLE === 'admin' ? `<div class="msel"><select aria-label="Stream for ${esc(m.material)}" onchange="setMatStream(${i}, this)">${Object.keys(LIB_SN).map(c => `<option value="${c}"${c === m.stream ? ' selected' : ''}>${esc(sname(LIB_SN[c]))}${m.standard === c && m.stream !== c ? ' (standard)' : ''}</option>`).join('')}</select>${m.standard && m.standard !== m.stream ? '<span class="tag">Changed</span>' : ''}</div>` : ''}</div></div>`;
   }).join('')}</div>` : `<div class="card empty">${cat.length ? 'No materials match the search' : 'No materials loaded'}</div>`;
+}
+/* admin changes the stream a material belongs to; scored inspections that contain it are re-rated on the server */
+async function setMatStream(i, sel){
+  const m = (D.catalogue || [])[i]; if (!m) return;
+  const code = sel.value, was = m.stream;
+  if (code === was) return;
+  const to = sname(LIB_SN[code]);
+  if (!confirm(`Move "${m.material}" to ${to}?\n\nIt applies to all customers. Inspections already scored that contain it are re-rated with the new rule.`)) { sel.value = was; return; }
+  sel.disabled = true;
+  try {
+    const r = await api('setMaterialStream', { pin: PIN, material: m.material, stream: code });
+    D.catalogue = r.catalogue;
+    try { const d = await api('dashboard', { pin: PIN }); if (d && d.submissions) { Object.assign(D, d); clearCache(); } } catch (e) {}
+    libGrid();
+    const el = $('#libmsg'); if (el) el.innerHTML = `<div class="okmsg">${esc(m.material)} now belongs in ${esc(to)}. ${r.rescored} scored inspection${r.rescored === 1 ? '' : 's'} re-rated.</div>`;
+  } catch (e) {
+    sel.value = was; sel.disabled = false;
+    const el = $('#libmsg'); if (el) el.innerHTML = `<div class="err">Not saved: ${esc(e.message)}</div>`;
+  }
 }
 
 /* ================= PAGE: How it works ================= */

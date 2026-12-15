@@ -67,12 +67,18 @@ function belongsIn_(materialStreamCode: string, declaredStream: string, activeSt
   if (declared === "EW" && materialStreamCode === "HZ" && activeStreams.indexOf("HZ") < 0) return true;
   return false;
 }
-function materialStream_(name: Any): string | null {
+/* The stream of a material can be changed in the Material library page. Changes are kept in the config table
+   (key MATERIAL_STREAMS, JSON {material: code}) and override the table above. */
+type Ovr = Record<string, string>;
+function parseOvr_(raw: string): Ovr {
+  try { const o = JSON.parse(raw || "{}"); return o && typeof o === "object" ? o : {}; } catch (_e) { return {}; }
+}
+function materialStream_(name: Any, ovr: Ovr = {}): string | null {
   const k = String(name || "").toLowerCase().trim();
   const hit = MATERIALS.find((m) => m[0].toLowerCase() === k);
-  return hit ? hit[1] : null;
+  return hit ? (ovr[hit[0]] || hit[1]) : null;
 }
-const catalogue_ = () => MATERIALS.map((m) => ({ material: m[0], stream: m[1] }));
+const catalogue_ = (ovr: Ovr = {}) => MATERIALS.map((m) => ({ material: m[0], stream: ovr[m[0]] || m[1], standard: m[1] }));
 
 /* Stream display names used on the dashboard and in import files. */
 const STREAM_ALIAS: Record<string, string> = { "general waste": "General waste", "mixed recyclables": "Mixed recyclables", "paper and card": "Paper & card", "paper & card": "Paper & card", "food waste": "Organic/food", "organic/food": "Organic/food", "glass": "Glass", "hazardous": "Hazardous", "e-waste": "E-waste", "ewaste": "E-waste", "e waste": "E-waste", "electronic waste": "E-waste" };
@@ -285,7 +291,8 @@ class Api {
       case "editSite": return await this.editSite(p.pin, p.old || {}, p.site || {});
       case "deleteSite": return await this.deleteSite(p.pin, p.site || {});
       case "setSiteActive": return await this.setSiteActive(p.pin, p.site || {}, p.active === true || p.active === "true");
-      case "catalogue": return catalogue_();
+      case "catalogue": return catalogue_(await this.ovr_());
+      case "setMaterialStream": return await this.setMaterialStream(p.pin, p.material, p.stream);
       case "listAccess": return await this.listAccess(p.pin);
       case "addAccess": return await this.addAccess(p.pin, p.company, p.label, p.newPin);
       case "setAccessPin": return await this.setAccessPin(p.pin, p.id, p.newPin);
@@ -704,7 +711,7 @@ class Api {
         submissions: subs,
         pending: subs.filter((s) => s.aiStatus === "Pending").length,
         tz: TZ,
-        catalogue: catalogue_(),
+        catalogue: catalogue_(await this.ovr_()),
       };
     }
     const subs = await this.getSubmissions_();
@@ -719,7 +726,7 @@ class Api {
       model: c.MODEL || "",
       tz: TZ,
       usage: { tokensIn: subs.reduce((a, s) => a + s.tokensIn, 0), tokensOut: subs.reduce((a, s) => a + s.tokensOut, 0), scored: subs.filter((s) => s.aiStatus === "Done").length },
-      catalogue: catalogue_(),
+      catalogue: catalogue_(await this.ovr_()),
       corrections: (await this.getCorrections_(5)).length,
     };
   }
@@ -877,14 +884,40 @@ class Api {
   /** Applies the material-to-stream table: belongs flag per material, out-of-place rate = sum of shares that do not belong. */
   async scoreComposition_(materials: Any[], declaredStream: string) {
     const active = await this.activeStreams_();
+    const ovr = await this.ovr_();
     const out = (materials || []).map((m: Any) => {
       const name = String(m.material || "").slice(0, 80);
-      const code = materialStream_(name);
+      const code = materialStream_(name, ovr);
       const belongs = code ? belongsIn_(code, declaredStream, active) : (declaredStream === "General waste");
       return { material: name, share_pct: round1_(m.share_pct), belongs: belongs, known: !!code };
     });
     const rate = Math.max(0, Math.min(100, round1_(out.filter((m) => !m.belongs).reduce((a, m) => a + (m.share_pct || 0), 0))));
     return { materials: out, rate: rate };
+  }
+
+  async ovr_(): Promise<Ovr> { return parseOvr_(await this.getConf_("MATERIAL_STREAMS")); }
+
+  /** Admin changes the stream a library material belongs to. Scored inspections that contain it are re-rated
+      with the new rule (no AI call): belongs flags, out-of-place rate and band. */
+  async setMaterialStream(pin: Any, material: Any, stream: Any) {
+    await this.admin_(pin);
+    const hit = MATERIALS.find((m) => m[0].toLowerCase() === String(material || "").toLowerCase().trim());
+    if (!hit) throw new Error("Material not found in the library.");
+    const code = String(stream || "").toUpperCase().trim();
+    if (Object.values(STREAM_CODE).indexOf(code) < 0) throw new Error("Unknown stream.");
+    const ovr = await this.ovr_();
+    if (code === hit[1]) delete ovr[hit[0]]; else ovr[hit[0]] = code;
+    await this.setConf_("MATERIAL_STREAMS", JSON.stringify(ovr));
+    const key = hit[0].toLowerCase();
+    const subs = (await this.getSubmissions_((q) => q.eq("ai_status", "Done")))
+      .filter((s) => (s.materials || []).some((m: Any) => String(m.material || "").toLowerCase().trim() === key));
+    let rescored = 0;
+    for (const s of subs) {
+      const scored = await this.scoreComposition_(s.materials, s.stream);
+      must(await this.sb.from("submissions").update({ contamination: scored.rate, rating: rating_(scored.rate, s.stream), materials: scored.materials }).eq("id", s.id));
+      rescored++;
+    }
+    return { material: hit[0], stream: code, standard: hit[1], rescored: rescored, catalogue: catalogue_(ovr) };
   }
 
   /** Reviewer confirms or corrects a result. Corrections become examples for later prompts. */
