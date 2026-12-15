@@ -663,7 +663,23 @@ const qDel = key => qTx('readwrite', st => st.delete(key));
 const qAll = () => qTx('readonly', st => st.getAll()).then(a => (a || []).sort((x, y) => x.takenAt < y.takenAt ? -1 : 1)).catch(() => []);
 
 let SYNCING = false, QWATCH = null, QSTATE = { n: 0, failed: 0, busy: '' };
-async function syncQueue(force){
+/* one uploader at a time: the page and the background worker share the lock 'wv-sync' */
+function syncQueue(force){
+  if (SYNCING) return;
+  if (navigator.locks && navigator.locks.request) return navigator.locks.request('wv-sync', { ifAvailable: true }, lock => lock ? syncQueueRun(force) : null);
+  return syncQueueRun(force);
+}
+/* ask the phone to upload the queue in the background when it gets a connection, even with the app closed
+   (Android Chrome; on iPhone the app has to be opened) */
+async function bgRegister(){
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    const reg = await navigator.serviceWorker.ready;
+    if (reg.sync) await reg.sync.register('wv-queue');
+    if (reg.periodicSync) { try { await reg.periodicSync.register('wv-queue', { minInterval: 60 * 60 * 1000 }); } catch (e) {} }
+  } catch (e) {}
+}
+async function syncQueueRun(force){
   if (SYNCING) return;
   SYNCING = true;
   try {
@@ -694,6 +710,7 @@ async function syncQueue(force){
     }
     const left = await qAll();
     QSTATE.n = left.length; QSTATE.failed = left.filter(it => it.err).length;
+    if (left.some(it => !it.err)) bgRegister();
   } finally { SYNCING = false; QSTATE.busy = ''; qBar(); }
 }
 function qDoneMsg(key, state, x){
@@ -728,6 +745,12 @@ async function qShowFailed(){
 async function qDiscard(key){ await qDel(key); closeModal(); syncQueue(); }
 window.addEventListener('online', () => { qBar(); syncQueue(); });
 window.addEventListener('offline', qBar);
+/* the background worker reports what it uploaded while this page was open */
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', async e => {
+  const m = e.data || {};
+  if (m.type === 'wv-item') qDoneMsg(m.key, 'ok', { id: m.id || '' });
+  if (m.type === 'wv-item' || m.type === 'wv-synced') { const left = await qAll(); QSTATE.n = left.length; QSTATE.failed = left.filter(it => it.err).length; qBar(); }
+});
 if (APP.view === 'capture' || APP.view === 'scan') setInterval(() => { if (navigator.onLine !== false) syncQueue(); }, 60000);
 
 /* ================= SCAN (cleaner app home) =================
