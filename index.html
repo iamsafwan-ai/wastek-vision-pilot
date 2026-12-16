@@ -220,6 +220,9 @@
   .mcard .mn { font-weight:600; color:var(--ink); font-size:13px; line-height:1.3; }
   .mcard .mm { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:auto; }
   .mcard .num { font-size:11px; color:var(--faint); margin-left:auto; }
+  .bl-print { display:none; }
+  .qrfilters input[type=search] { flex:2 1 210px; max-width:320px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; font:inherit; }
+  .binlist-card .qrfilters { margin:12px 0 10px; } .bl-count { margin:0 0 8px; font-size:12px; }
   .mcard .msel { display:flex; align-items:center; gap:6px; }
   .mcard .msel select { flex:1; min-width:0; font-size:12px; padding:5px 6px; }
   .okmsg { background:#E8F5EE; color:#067A48; border:1px solid #BFE3D0; border-radius:8px; padding:9px 12px; margin:0 0 12px; font-size:13px; }
@@ -270,6 +273,13 @@
     #insPage .chartbox { height:220px; } #insPage .chartbox.sm { height:190px; }
     #insPage .divgrid { grid-template-columns:1fr 1fr; }
     aside.side, .noprint, .upd, .modal { display:none !important; }
+    .binlist-card { display:none !important; }
+    body.pbl .binlist-card { display:block !important; border:0; box-shadow:none; padding:0; }
+    body.pbl #qrsec, body.pbl .bl-tools, body.pbl .bl-act, body.pbl .bl-count { display:none !important; }
+    body.pbl .bl-print { display:block; margin:8px 0 10px; font-size:13px; }
+    body.pbl .binlist-card .wrap { overflow:visible; } body.pbl .binlist-card tr { break-inside:avoid; }
+    body.pbl .binlist-card td, body.pbl .binlist-card th { font-size:11px; padding:5px 6px; }
+    body.pbl .pill-on, body.pbl .pill-off { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     body { background:#fff; } .app { display:block; } main { padding:0; }
     #qrsec { border:0; padding:0; margin:0; }
     #qrsec, #qrsec * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -1979,17 +1989,59 @@ function renderBins(bins){
         <div class="fld"><button class="btn" id="b_add" onclick="addBin()" ${!sitesKnown || noSites ? 'disabled' : ''}>Add bin</button></div>
       </div><div id="b_msg" style="margin-top:10px"></div>
     </div>
-    <div class="card noprint">
-      <h2>Bins <span class="subtle" style="font-weight:600">(${bins.length})</span></h2>
-      <div class="wrap"><table><thead><tr><th>Bin ID</th><th>Site</th><th>Building</th><th>Floor</th><th>Location</th><th>Stream</th><th>Status</th><th></th></tr></thead>
-      <tbody>${bins.map(b => `<tr><td><b>${esc(b.id)}</b></td><td>${esc(b.site)}</td><td>${esc(b.building)}</td><td>${esc(b.floor)}</td><td>${esc(b.location)}</td><td>${esc(sname(b.stream))}</td><td>${b.active ? '<span class="pill-on">Active</span>' : '<span class="pill-off">Inactive</span>'}</td>
-        <td style="white-space:nowrap"><a class="btn sec sm" href="${esc(binLink(b))}" target="_blank">Open capture page</a>
-          <button class="btn sec sm" onclick="toggleBin('${esc(b.id)}',${b.active ? 'false' : 'true'})">${b.active ? 'Deactivate' : 'Activate'}</button>
-          <button class="btn sec sm" onclick="editBinForm('${esc(b.id)}')">Edit</button>
-          <button class="btn sec sm" onclick="deleteBinConfirm('${esc(b.id)}')">Delete</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty">No bins yet. Add the first one above.</td></tr>'}</tbody></table></div>
-    </div>
+    <div class="card binlist-card" id="binlistCard">${binListCard(bins)}</div>
     <div class="card" id="qrsec">${qrSection(active)}</div>`;
   drawQRs(qrFiltered(active));
+}
+/* ---------- bin list: search, filters, Excel and PDF download (the filter lives for the session) ---------- */
+let BLF = { q: '', floor: '', stream: '', status: '' };
+function blFiltered(bins){
+  const q = lc(BLF.q);
+  return bins.filter(b => (!q || lc(b.id).includes(q) || lc(b.location).includes(q) || lc(b.building).includes(q) || lc(b.site).includes(q))
+    && (!BLF.floor || b.floor === BLF.floor) && (!BLF.stream || b.stream === BLF.stream)
+    && (!BLF.status || (BLF.status === 'active') === !!b.active));
+}
+function blRows(bins){
+  const list = blFiltered(bins);
+  return `<div class="bl-print"><b>Bin list</b> · ${list.length} bin${list.length === 1 ? '' : 's'}${BLF.floor ? ' · ' + esc(BLF.floor) : ''}${BLF.stream ? ' · ' + esc(sname(BLF.stream)) : ''}${BLF.q ? ' · search: ' + esc(BLF.q) : ''} · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+    <div class="faint bl-count">Showing ${list.length} of ${bins.length}</div>
+    <div class="wrap"><table><thead><tr><th>Bin ID</th><th>Site</th><th>Building</th><th>Floor</th><th>Location</th><th>Stream</th><th>Status</th><th class="bl-act"></th></tr></thead>
+    <tbody>${list.map(b => `<tr><td><b>${esc(b.id)}</b></td><td>${esc(b.site)}</td><td>${esc(b.building)}</td><td>${esc(b.floor)}</td><td>${esc(b.location)}</td><td>${esc(sname(b.stream))}</td><td>${b.active ? '<span class="pill-on">Active</span>' : '<span class="pill-off">Inactive</span>'}</td>
+      <td class="bl-act" style="white-space:nowrap"><a class="btn sec sm" href="${esc(binLink(b))}" target="_blank">Open capture page</a>
+        <button class="btn sec sm" onclick="toggleBin('${esc(b.id)}',${b.active ? 'false' : 'true'})">${b.active ? 'Deactivate' : 'Activate'}</button>
+        <button class="btn sec sm" onclick="editBinForm('${esc(b.id)}')">Edit</button>
+        <button class="btn sec sm" onclick="deleteBinConfirm('${esc(b.id)}')">Delete</button></td></tr>`).join('') || `<tr><td colspan="8" class="empty">${bins.length ? 'No bins match the search and filters.' : 'No bins yet. Add the first one above.'}</td></tr>`}</tbody></table></div>`;
+}
+function binListCard(bins){
+  if (BLF.floor && !bins.some(b => b.floor === BLF.floor)) BLF.floor = '';
+  if (BLF.stream && !bins.some(b => b.stream === BLF.stream)) BLF.stream = '';
+  const sel = (k, label, opts) => `<select class="qrf" aria-label="${label}" onchange="BLF.${k}=this.value;refreshBinList()"><option value="">${label}</option>${opts.map(o => `<option value="${esc(o[0])}"${BLF[k] === o[0] ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
+  return `<div class="rowhead"><h2 style="margin:0">Bins <span class="subtle" style="font-weight:600">(${bins.length})</span></h2>
+      <div class="bl-tools" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec sm" onclick="blExcel()">Download Excel</button><button class="btn sec sm" onclick="blPdf()">Download PDF</button></div></div>
+    <div class="qrfilters bl-tools"><input type="search" class="qrf" id="bl_q" placeholder="Search bin ID or location" value="${esc(BLF.q)}" oninput="BLF.q=this.value;refreshBinList()" style="min-width:210px">
+      ${sel('floor', 'All floors', uniq(bins.map(b => b.floor)).filter(Boolean).map(v => [v, v]))}${sel('stream', 'All streams', uniq(bins.map(b => b.stream)).filter(Boolean).map(v => [v, sname(v)]))}${sel('status', 'Active and inactive', [['active', 'Active only'], ['inactive', 'Inactive only']])}</div>
+    <div id="binrows">${blRows(bins)}</div>`;
+}
+function refreshBinList(){ const el = $('#binrows'); if (el) el.innerHTML = blRows(JSON.parse(RENDERED_BINS || '[]')); }
+async function blExcel(){
+  const list = blFiltered(JSON.parse(RENDERED_BINS || '[]'));
+  const head = ['Bin ID'].concat(isCust() ? [] : ['Customer'], ['Site', 'Building', 'Floor', 'Location', 'Stream', 'Status', 'Capture link']);
+  const rows = list.map(b => [b.id].concat(isCust() ? [] : [companyOf(b.site)], [b.site, b.building, b.floor, b.location, sname(b.stream), b.active ? 'Active' : 'Inactive', binLink(b)]));
+  try {
+    await loadLib('xlsx');
+    const ws = XLSX.utils.aoa_to_sheet([head].concat(rows));
+    ws['!cols'] = head.map((h, i) => ({ wch: Math.min(60, Math.max(h.length, ...rows.map(r => String(r[i] == null ? '' : r[i]).length)) + 2) }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Bins');
+    XLSX.writeFile(wb, 'bins-' + isoDay(new Date()) + '.xlsx');
+  } catch (e) { alert('The Excel file could not be made: ' + e.message); }
+}
+/* PDF: the browser print window with only the bin list on the page (choose Save as PDF) */
+function blPdf(){
+  document.body.classList.add('pbl');
+  const done = () => { document.body.classList.remove('pbl'); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+  setTimeout(done, 60000);
 }
 /* QR cards can be filtered by site, building, floor and stream before printing; the filter lives for the session */
 let QRF = { site: '', building: '', floor: '', stream: '' };
