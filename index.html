@@ -1994,16 +1994,16 @@ function renderBins(bins){
   drawQRs(qrFiltered(active));
 }
 /* ---------- bin list: search, filters, Excel and PDF download (the filter lives for the session) ---------- */
-let BLF = { q: '', floor: '', stream: '', status: '' };
+let BLF = { q: '', floor: '', location: '', stream: '', status: '' };
 function blFiltered(bins){
   const q = lc(BLF.q);
   return bins.filter(b => (!q || lc(b.id).includes(q) || lc(b.location).includes(q) || lc(b.building).includes(q) || lc(b.site).includes(q))
-    && (!BLF.floor || b.floor === BLF.floor) && (!BLF.stream || b.stream === BLF.stream)
+    && (!BLF.floor || b.floor === BLF.floor) && (!BLF.location || b.location === BLF.location) && (!BLF.stream || b.stream === BLF.stream)
     && (!BLF.status || (BLF.status === 'active') === !!b.active));
 }
 function blRows(bins){
   const list = blFiltered(bins);
-  return `<div class="bl-print"><b>Bin list</b> · ${list.length} bin${list.length === 1 ? '' : 's'}${BLF.floor ? ' · ' + esc(BLF.floor) : ''}${BLF.stream ? ' · ' + esc(sname(BLF.stream)) : ''}${BLF.q ? ' · search: ' + esc(BLF.q) : ''} · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+  return `<div class="bl-print"><b>Bin list</b> · ${list.length} bin${list.length === 1 ? '' : 's'}${BLF.floor ? ' · ' + esc(BLF.floor) : ''}${BLF.location ? ' · ' + esc(BLF.location) : ''}${BLF.stream ? ' · ' + esc(sname(BLF.stream)) : ''}${BLF.q ? ' · search: ' + esc(BLF.q) : ''} · ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
     <div class="faint bl-count">Showing ${list.length} of ${bins.length}</div>
     <div class="wrap"><table><thead><tr><th>Bin ID</th><th>Site</th><th>Building</th><th>Floor</th><th>Location</th><th>Stream</th><th>Status</th><th class="bl-act"></th></tr></thead>
     <tbody>${list.map(b => `<tr><td><b>${esc(b.id)}</b></td><td>${esc(b.site)}</td><td>${esc(b.building)}</td><td>${esc(b.floor)}</td><td>${esc(b.location)}</td><td>${esc(sname(b.stream))}</td><td>${b.active ? '<span class="pill-on">Active</span>' : '<span class="pill-off">Inactive</span>'}</td>
@@ -2015,13 +2015,17 @@ function blRows(bins){
 function binListCard(bins){
   if (BLF.floor && !bins.some(b => b.floor === BLF.floor)) BLF.floor = '';
   if (BLF.stream && !bins.some(b => b.stream === BLF.stream)) BLF.stream = '';
-  const sel = (k, label, opts) => `<select class="qrf" aria-label="${label}" onchange="BLF.${k}=this.value;refreshBinList()"><option value="">${label}</option>${opts.map(o => `<option value="${esc(o[0])}"${BLF[k] === o[0] ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
+  const locBins = bins.filter(b => !BLF.floor || b.floor === BLF.floor);   /* locations of the chosen floor */
+  if (BLF.location && !locBins.some(b => b.location === BLF.location)) BLF.location = '';
+  const sel = (k, label, opts) => `<select class="qrf" aria-label="${label}" onchange="BLF.${k}=this.value;${k === 'floor' ? 'blFloor()' : 'refreshBinList()'}"><option value="">${label}</option>${opts.map(o => `<option value="${esc(o[0])}"${BLF[k] === o[0] ? ' selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
   return `<div class="rowhead"><h2 style="margin:0">Bins <span class="subtle" style="font-weight:600">(${bins.length})</span></h2>
       <div class="bl-tools" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec sm" onclick="blExcel()">Download Excel</button><button class="btn sec sm" onclick="blPdf()">Download PDF</button></div></div>
     <div class="qrfilters bl-tools"><input type="search" class="qrf" id="bl_q" placeholder="Search bin ID or location" value="${esc(BLF.q)}" oninput="BLF.q=this.value;refreshBinList()" style="min-width:210px">
-      ${sel('floor', 'All floors', uniq(bins.map(b => b.floor)).filter(Boolean).map(v => [v, v]))}${sel('stream', 'All streams', uniq(bins.map(b => b.stream)).filter(Boolean).map(v => [v, sname(v)]))}${sel('status', 'Active and inactive', [['active', 'Active only'], ['inactive', 'Inactive only']])}</div>
+      ${sel('floor', 'All floors', uniq(bins.map(b => b.floor)).filter(Boolean).map(v => [v, v]))}${sel('location', 'All locations', uniq(locBins.map(b => b.location)).filter(Boolean).sort().map(v => [v, v]))}${sel('stream', 'All streams', uniq(bins.map(b => b.stream)).filter(Boolean).map(v => [v, sname(v)]))}${sel('status', 'Active and inactive', [['active', 'Active only'], ['inactive', 'Inactive only']])}</div>
     <div id="binrows">${blRows(bins)}</div>`;
 }
+/* a new floor changes the list of locations, so the whole card is drawn again */
+function blFloor(){ const el = $('#binlistCard'); if (el) el.innerHTML = binListCard(JSON.parse(RENDERED_BINS || '[]')); }
 function refreshBinList(){ const el = $('#binrows'); if (el) el.innerHTML = blRows(JSON.parse(RENDERED_BINS || '[]')); }
 async function blExcel(){
   const list = blFiltered(JSON.parse(RENDERED_BINS || '[]'));
