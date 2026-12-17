@@ -847,7 +847,7 @@ let D = null, IMG = {}, CH = {}, PAGE = ROUTES[h] || 'dash', F = { period: '30',
 let REQ = 0, RENDERED_BINS = null, RENDERED_SITES = null, AIMSG = '';
 const PAGES = [['dash', 'Dashboard'], ['health', 'Health check'], ['queue', 'Inspection Queue'], ['bins', 'Bins and QR cards'], ['library', 'Material library'], ['config', 'Configuration'], ['how', 'How it works']];
 /* customer logins: results pages, their own sites and bins (Setup), and How it works */
-const CUST_PAGES = [['dash', 'Dashboard'], ['setup', 'Setup'], ['how', 'How it works']];
+const CUST_PAGES = [['dash', 'Dashboard'], ['health', 'Health check'], ['setup', 'Setup'], ['how', 'How it works']];
 const CUST_REDIRECT = { bins: 'setup', config: 'setup' };
 /* keeps PAGE inside the pages of the current login; the address bar follows without a hashchange */
 function fixRoute(){
@@ -2538,14 +2538,14 @@ function renderHealth(){
   const light = (ok, warn) => `<i class="hx-dot" style="background:${ok ? '#09B96E' : warn ? '#F2CC4D' : '#C8382E'}"></i>`;
   const card = (ok, warn, title, big, sub) => `<div class="card hx-card">${light(ok, warn)}<div class="faint">${title}</div><div class="dx-num sm" style="margin:6px 0 4px">${big}</div><div class="faint">${sub}</div></div>`;
   const chip = r => r.state === 2 ? dxChip('Never inspected', 'RED') : r.state === 1 ? dxChip('Silent over 48 h', 'AMBER') : dxChip('OK', 'GREEN');
-  $('#main').innerHTML = `<div class="phead"><h1>Health check</h1><div class="sub">Is the pilot running: photos arriving, scoring keeping up, every bin being inspected</div></div>
+  $('#main').innerHTML = `<div class="phead"><h1>Health check</h1><div class="sub">Is the system running: photos arriving, scoring keeping up, every bin being inspected</div></div>
     <div class="filters noprint">${companies().length > 1 ? `<div class="fld"><label>Customer</label><select onchange="setF('company',this.value)"><option value="">All</option>${companies().map(c => `<option value="${esc(c)}" ${F.company === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>` : ''}<div class="fld"><button class="btn sec" onclick="renderAdmin(true)">Refresh</button></div></div>
     <div class="hx-grid">
       ${card(lastIn !== null && lastIn <= 24, lastIn !== null && lastIn <= 48, 'Photos arriving', last24, 'inspections in the last 24 h · last one ' + hxAgo(lastIn))}
       ${card(!scoringStuck, false, 'Automatic scoring', pending.length, pending.length ? 'waiting to be scored · oldest ' + hxAgo(oldestPending) + (scoringStuck ? ' · scoring may have stopped' : '') : 'nothing waiting · last scored ' + hxAgo(lastScore))}
-      ${card(!errs.length, errs.length <= 2, 'Failed scores', errs.length, errs.length ? 'open the Inspection Queue and press Retry errors' : 'none')}
+      ${card(!errs.length, errs.length <= 2, 'Failed scores', errs.length, errs.length ? (isCust() ? 'the administrator will run them again' : 'open the Inspection Queue and press Retry errors') : 'none')}
       ${card(!silent && !never, !never, 'Bins not inspected', silent + never, `${silent} silent over 48 h · ${never} never inspected · of ${bins.length} active`)}
-      ${card(D.hasKey, false, 'Claude connection', D.hasKey ? 'On' : 'Off', D.hasKey ? 'API key is set' : 'set the key in Configuration')}
+      ${isCust() ? '' : card(D.hasKey, false, 'Claude connection', D.hasKey ? 'On' : 'Off', D.hasKey ? 'API key is set' : 'set the key in Configuration')}
     </div>
     ${errs.length ? `<div class="card"><h2>Failed scores</h2>${errs.slice(0, 20).map(s => `<button class="dx-line dx-btn" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr) 90px" onclick="detail('${esc(s.id)}')"><span class="dx-nm"><b>${esc(s.binId)}</b></span><span class="dx-nm faint">${esc(s.aiNotes || 'No reason recorded')}</span><b>${esc(hxAgo(hxAge(s.time)))}</b></button>`).join('')}</div>` : ''}
     <div class="card"><h2>Every active bin</h2><div class="faint" style="margin:-6px 0 12px">Sorted with problems first. Weekends and holidays will show as silent.</div>
