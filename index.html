@@ -393,7 +393,7 @@
     binId: HP.get('bin') || '',
     hint: ['s', 'b', 'f', 'l', 'st'].some(k => HP.get(k)) ? { site: HP.get('s') || '', building: HP.get('b') || '', floor: HP.get('f') || '', location: HP.get('l') || '', st: HP.get('st') || '' } : null,
     url: location.origin + location.pathname,
-    streams: ['General waste', 'Mixed recyclables', 'Paper & card', 'Organic/food', 'Glass', 'Hazardous', 'E-waste']
+    streams: ['General waste', 'Mixed recyclables', 'Paper & card', 'Organic/food', 'Glass', 'Hazardous', 'E-waste', 'Washroom tissue']
   };
 </script>
 <script>
@@ -436,7 +436,7 @@ const call = (fn, ...a) => ({
 }[fn]());
 const link = q => APP.url + (q ? '#' + q : '');
 /* short stream codes for the QR link */
-const SCODE = { 'General waste': 'GW', 'Mixed recyclables': 'MR', 'Paper & card': 'PC', 'Organic/food': 'OF', 'Glass': 'GL', 'Hazardous': 'HZ', 'E-waste': 'EW' };
+const SCODE = { 'General waste': 'GW', 'Mixed recyclables': 'MR', 'Paper & card': 'PC', 'Organic/food': 'OF', 'Glass': 'GL', 'Hazardous': 'HZ', 'E-waste': 'EW', 'Washroom tissue': 'WT' };
 const SFROM = Object.fromEntries(Object.entries(SCODE).map(([k, v]) => [v, k]));
 function binLink(b){
   const q = ['bin=' + encodeURIComponent(b.id)];
@@ -479,10 +479,10 @@ function thresholds(stream){ return stream === 'General waste' ? [10, 25, 50] : 
 function band(v, stream){ if (v === null || v === undefined || isNaN(v)) return 'NA'; const t = thresholds(stream); return v <= t[0] ? 'GREEN' : v <= t[1] ? 'YELLOW' : v <= t[2] ? 'AMBER' : 'RED'; }
 const bandPill = (b, txt) => `<span class="band ${b}">${esc(txt || (b === 'NA' ? 'NO DATA' : b))}</span>`;
 /* display names for the stored stream values (stored values are unchanged) */
-const STREAM_LABEL = { 'General waste': 'General Waste', 'Mixed recyclables': 'Mixed Recyclables', 'Organic/food': 'Food Waste', 'Paper & card': 'Paper and Card', 'Glass': 'Glass', 'Hazardous': 'Hazardous', 'E-waste': 'E-Waste' };
+const STREAM_LABEL = { 'General waste': 'General Waste', 'Mixed recyclables': 'Mixed Recyclables', 'Organic/food': 'Food Waste', 'Paper & card': 'Paper and Card', 'Glass': 'Glass', 'Hazardous': 'Hazardous', 'E-waste': 'E-Waste', 'Washroom tissue': 'Washroom Tissue' };
 const sname = s => STREAM_LABEL[s] || s;
 const CORE_STREAMS = ['General waste', 'Mixed recyclables', 'Organic/food'];
-const STREAM_COLOR = { 'General waste': '#FF812D', 'Mixed recyclables': '#067A48', 'Organic/food': '#09B96E', 'Paper & card': '#1E88E5', 'Glass': '#00ACC1', 'Hazardous': '#8E24AA', 'E-waste': '#5C6BC0' };
+const STREAM_COLOR = { 'General waste': '#FF812D', 'Mixed recyclables': '#067A48', 'Organic/food': '#09B96E', 'Paper & card': '#1E88E5', 'Glass': '#00ACC1', 'Hazardous': '#8E24AA', 'E-waste': '#5C6BC0', 'Washroom tissue': '#8D6E63' };
 const PALETTE = ['#E53935','#1E88E5','#FDD835','#8E24AA','#FB8C00','#9E9E9E','#A0522D','#BDBDBD','#43A047','#00ACC1','#D81B60','#3949AB','#7CB342','#6D4C41'];
 function colorFor(material){ if (!colorFor.map) colorFor.map = {}; const k = String(material).toLowerCase(); if (!colorFor.map[k]) colorFor.map[k] = PALETTE[Object.keys(colorFor.map).length % PALETTE.length]; return colorFor.map[k]; }
 const segStyle = (col, oop) => oop ? `background:repeating-linear-gradient(45deg, rgba(255,255,255,.75) 0 2px, transparent 2px 6px), ${col}` : `background:${col}`;
@@ -2190,7 +2190,7 @@ async function doDeleteBin(id){
 
 /* ---------- bulk import (CSV natively, XLSX with SheetJS loaded only when needed) ---------- */
 const IMP_COLS = [['id', 'bin id'], ['company', 'customer'], ['site', 'site'], ['building', 'building'], ['floor', 'floor'], ['location', 'location'], ['stream', 'stream']];
-const IMP_STREAM = { 'general waste': 'General waste', 'mixed recyclables': 'Mixed recyclables', 'paper and card': 'Paper & card', 'paper & card': 'Paper & card', 'food waste': 'Organic/food', 'organic/food': 'Organic/food', 'glass': 'Glass', 'hazardous': 'Hazardous', 'e-waste': 'E-waste', 'ewaste': 'E-waste', 'e waste': 'E-waste', 'electronic waste': 'E-waste' };
+const IMP_STREAM = { 'general waste': 'General waste', 'mixed recyclables': 'Mixed recyclables', 'paper and card': 'Paper & card', 'paper & card': 'Paper & card', 'food waste': 'Organic/food', 'organic/food': 'Organic/food', 'glass': 'Glass', 'hazardous': 'Hazardous', 'e-waste': 'E-waste', 'washroom tissue': 'Washroom tissue', 'ewaste': 'E-waste', 'e waste': 'E-waste', 'electronic waste': 'E-waste' };
 let IMP = [];
 function csvField(v){ v = String(v == null ? '' : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 /* template only: header row plus one row of placeholder words */

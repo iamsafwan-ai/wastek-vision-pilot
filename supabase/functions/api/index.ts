@@ -24,7 +24,7 @@ const CORS: Record<string, string> = {
 };
 
 const CFG = {
-  STREAMS: ["General waste", "Mixed recyclables", "Paper & card", "Organic/food", "Glass", "Hazardous", "E-waste"],
+  STREAMS: ["General waste", "Mixed recyclables", "Paper & card", "Organic/food", "Glass", "Hazardous", "E-waste", "Washroom tissue"],
   MAX_ANALYSE_PER_RUN: 5,
 };
 
@@ -58,13 +58,16 @@ const MATERIALS: [string, string][] = [
   // washroom items (Safwan, 15 Dec 2026): hand-drying tissue can be composted, toilet tissue goes to general waste
   ["Washroom hand tissue / paper towels", "OF"], ["Toilet tissue", "GW"],
 ];
-const STREAM_CODE: Record<string, string> = { "General waste": "GW", "Mixed recyclables": "MR", "Paper & card": "PC", "Organic/food": "OF", "Glass": "GL", "Hazardous": "HZ", "E-waste": "EW" };
+const STREAM_CODE: Record<string, string> = { "General waste": "GW", "Mixed recyclables": "MR", "Paper & card": "PC", "Organic/food": "OF", "Glass": "GL", "Hazardous": "HZ", "E-waste": "EW", "Washroom tissue": "WT" };
 /* Where a site has no separate Paper & card or Glass stream, those materials belong in Mixed recyclables.
    E-waste and Hazardous cover for each other where only one of the two is collected. */
 function belongsIn_(materialStreamCode: string, declaredStream: string, activeStreams: string[]): boolean {
   const declared = STREAM_CODE[declaredStream];
   if (materialStreamCode === declared) return true;
   if (declared === "MR" && (materialStreamCode === "PC" || materialStreamCode === "GL") && activeStreams.indexOf(materialStreamCode) < 0) return true;
+  /* Washroom tissue is a bin stream only (Safwan, 17 Dec 2026): washroom bins whose bag is sent to composting.
+     Compostable material (code OF, for example hand tissue) belongs in it; no material has the code WT. */
+  if (declared === "WT" && materialStreamCode === "OF") return true;
   if (declared === "HZ" && materialStreamCode === "EW" && activeStreams.indexOf("EW") < 0) return true;
   if (declared === "EW" && materialStreamCode === "HZ" && activeStreams.indexOf("HZ") < 0) return true;
   return false;
@@ -83,7 +86,7 @@ function materialStream_(name: Any, ovr: Ovr = {}): string | null {
 const catalogue_ = (ovr: Ovr = {}) => MATERIALS.map((m) => ({ material: m[0], stream: ovr[m[0]] || m[1], standard: m[1] }));
 
 /* Stream display names used on the dashboard and in import files. */
-const STREAM_ALIAS: Record<string, string> = { "general waste": "General waste", "mixed recyclables": "Mixed recyclables", "paper and card": "Paper & card", "paper & card": "Paper & card", "food waste": "Organic/food", "organic/food": "Organic/food", "glass": "Glass", "hazardous": "Hazardous", "e-waste": "E-waste", "ewaste": "E-waste", "e waste": "E-waste", "electronic waste": "E-waste" };
+const STREAM_ALIAS: Record<string, string> = { "washroom tissue": "Washroom tissue", "general waste": "General waste", "mixed recyclables": "Mixed recyclables", "paper and card": "Paper & card", "paper & card": "Paper & card", "food waste": "Organic/food", "organic/food": "Organic/food", "glass": "Glass", "hazardous": "Hazardous", "e-waste": "E-waste", "ewaste": "E-waste", "e waste": "E-waste", "electronic waste": "E-waste" };
 
 /* ------------------------------------------------------------------ */
 /* Small helpers                                                       */
@@ -382,6 +385,18 @@ class Api {
       site: loc.site, building: loc.building, floor: cleanText_(bin.floor), location: cleanText_(bin.location), stream: bin.stream,
     }).eq("id", b.id));
     this.invalidate_();
+    /* a new stream changes the rule for this bin: its inspections follow, and scored ones are re-rated (no AI call) */
+    if (b.stream !== bin.stream) {
+      const subs = await this.getSubmissions_((q) => q.eq("bin_id", b.id));
+      for (const s of subs) {
+        const upd: Any = { stream: bin.stream };
+        if (s.aiStatus === "Done" && Array.isArray(s.materials)) {
+          const scored = await this.scoreComposition_(s.materials, bin.stream);
+          upd.contamination = scored.rate; upd.rating = rating_(scored.rate, bin.stream); upd.materials = scored.materials;
+        }
+        must(await this.sb.from("submissions").update(upd).eq("id", s.id));
+      }
+    }
     return await this.myBins_();
   }
 
