@@ -387,7 +387,7 @@
   const h = location.hash || '';
   /* capture link: #bin=ID&s=site&b=building&f=floor&l=location&st=stream code (older links carry only #bin=ID) */
   const HP = new URLSearchParams(h.startsWith('#bin=') ? h.slice(1) : '');
-  const ROUTES = { '#comp': 'comp', '#materials': 'materials', '#insights': 'comp', '#queue': 'queue', '#bins': 'bins', '#library': 'library', '#config': 'config', '#how': 'how', '#setup': 'setup', '#dash': 'dash', '#health': 'health' };
+  const ROUTES = { '#comp': 'comp', '#materials': 'materials', '#insights': 'comp', '#queue': 'queue', '#bins': 'bins', '#library': 'library', '#config': 'config', '#how': 'how', '#setup': 'setup', '#dash': 'dash', '#health': 'health', '#report': 'report' };
   const APP = {
     view: h.startsWith('#bin=') ? 'capture' : h === '#scan' ? 'scan' : 'admin',
     binId: HP.get('bin') || '',
@@ -487,6 +487,7 @@ const PALETTE = ['#E53935','#1E88E5','#FDD835','#8E24AA','#FB8C00','#9E9E9E','#A
 function colorFor(material){ if (!colorFor.map) colorFor.map = {}; const k = String(material).toLowerCase(); if (!colorFor.map[k]) colorFor.map[k] = PALETTE[Object.keys(colorFor.map).length % PALETTE.length]; return colorFor.map[k]; }
 const segStyle = (col, oop) => oop ? `background:repeating-linear-gradient(45deg, rgba(255,255,255,.75) 0 2px, transparent 2px 6px), ${col}` : `background:${col}`;
 const ICON = {
+  report: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>',
   health: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>',
   dash: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="3" width="8" height="6" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><rect x="3" y="15" width="8" height="6" rx="1.5"/></svg>',
   comp: '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
@@ -845,7 +846,7 @@ function loadScript(src){
 /* ================= ADMIN SHELL ================= */
 let D = null, IMG = {}, CH = {}, PAGE = ROUTES[h] || 'dash', F = { period: '30', from: '', to: '', company: '', site: '', building: '', floor: '', stream: '', bin: '' };
 let REQ = 0, RENDERED_BINS = null, RENDERED_SITES = null, AIMSG = '';
-const PAGES = [['dash', 'Dashboard'], ['health', 'Health check'], ['queue', 'Inspection Queue'], ['bins', 'Bins and QR cards'], ['library', 'Material library'], ['config', 'Configuration'], ['how', 'How it works']];
+const PAGES = [['dash', 'Dashboard'], ['report', 'Report'], ['health', 'Health check'], ['queue', 'Inspection Queue'], ['bins', 'Bins and QR cards'], ['library', 'Material library'], ['config', 'Configuration'], ['how', 'How it works']];
 /* customer logins: results pages, their own sites and bins (Setup), and How it works */
 const CUST_PAGES = [['dash', 'Dashboard'], ['health', 'Health check'], ['setup', 'Setup'], ['how', 'How it works']];
 const CUST_REDIRECT = { bins: 'setup', config: 'setup' };
@@ -907,7 +908,7 @@ function renderPage(){
   }
   const needsD = PAGE !== 'how';
   if (needsD && !D) { $('#main').innerHTML = loadingCard(); return; }
-  ({ health: renderHealth, dash: renderDash, comp: renderComp, materials: renderMaterials, queue: renderQueue, library: renderLibrary, config: renderConfig, how: renderHow }[PAGE] || renderComp)();
+  ({ health: renderHealth, report: renderReport, dash: renderDash, comp: renderComp, materials: renderMaterials, queue: renderQueue, library: renderLibrary, config: renderConfig, how: renderHow }[PAGE] || renderComp)();
 }
 /* Show cached data at once, then refresh from the API in the background. */
 async function renderAdmin(reload){
@@ -2517,6 +2518,30 @@ function renderDash(){
     <div class="tabs noprint">${DX_TABS.map(([k, t]) => `<button class="tab ${DTAB === k ? 'on' : ''}" onclick="setDTab('${k}')">${t}</button>`).join('')}</div>
     <div class="dx">${body}</div>`;
   [...document.querySelectorAll('#main .dx-ev')].forEach((img, i) => setPhoto(img, img.dataset.id, img.dataset.url, i < 24));
+}
+
+/* ================= PAGE: Report (admin) =================
+   Opens report.html: the pilot report (layout and analysis written by ChatGPT, 17 Dec 2026) filled with the
+   scored inspections of one site and one calendar month, with the inspection photos. Saved as PDF from there. */
+let RPF = { site: '', m: '' };
+function renderReport(){
+  const DUBAI = 4 * 3600000, mOf = s => new Date(new Date(s.time).getTime() + DUBAI).toISOString().slice(0, 7);
+  const done = D.submissions.filter(s => s.aiStatus === 'Done');
+  const sites = uniq(done.map(s => subSite(s))).filter(Boolean).sort();
+  if (!sites.includes(RPF.site)) RPF.site = sites.length === 1 ? sites[0] : (sites.find(x => companyOf(x) !== 'Test company') || sites[0] || '');
+  const months = uniq(done.filter(s => subSite(s) === RPF.site).map(mOf)).sort().reverse();
+  if (!months.includes(RPF.m)) RPF.m = months[0] || '';
+  const n = done.filter(s => subSite(s) === RPF.site && mOf(s) === RPF.m).length;
+  const mName = m => new Date(m + '-15').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  $('#main').innerHTML = `<div class="phead"><h1>Report</h1><div class="sub">Pilot report as a PDF: findings, charts, every bin and material, with inspection photos</div></div>
+    <div class="card" style="max-width:640px">
+      ${sites.length ? `<div class="qrfilters" style="margin:0 0 14px">
+        <select class="qrf" aria-label="Site" onchange="RPF.site=this.value;RPF.m='';renderReport()">${sites.map(x => `<option value="${esc(x)}"${x === RPF.site ? ' selected' : ''}>${esc(joinDot([companyOf(x), x]))}</option>`).join('')}</select>
+        <select class="qrf" aria-label="Month" onchange="RPF.m=this.value;renderReport()">${months.map(x => `<option value="${x}"${x === RPF.m ? ' selected' : ''}>${esc(mName(x))}</option>`).join('')}</select></div>
+      <p style="margin:0 0 14px"><b>${n}</b> scored inspection${n === 1 ? '' : 's'} in this month. The report covers one site and one calendar month.</p>
+      <a class="btn" target="_blank" rel="noopener" href="report.html?site=${encodeURIComponent(RPF.site)}&m=${encodeURIComponent(RPF.m)}">Open report</a>
+      <p class="faint" style="margin:14px 0 0">The report opens in a new tab. Wait for the photos to load, press Download PDF, then choose Save as PDF, A4.</p>` : '<div class="empty">No scored inspections yet.</div>'}
+    </div>`;
 }
 
 /* ================= PAGE: Health check (admin) =================

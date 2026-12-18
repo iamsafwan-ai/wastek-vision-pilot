@@ -1,0 +1,4026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WASTEK Vision | Pilot Assessment Report</title>
+
+<style>
+:root {
+    --deep-green: #067A48;
+    --green: #09B96E;
+    --ink: #1A1A1A;
+    --amber: #FF812D;
+    --red: #C8382E;
+    --yellow: #F2CC4D;
+    --muted: #68736F;
+    --line: #DDE5E1;
+    --light: #F3F7F5;
+    --pale-green: #E9F6EF;
+    --white: #FFFFFF;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    font-family: Arial, Helvetica, sans-serif;
+    color: var(--ink);
+    background: #E5EAE7;
+    font-size: 10pt;
+    line-height: 1.45;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+}
+
+.page {
+    width: 210mm;
+    height: 297mm;
+    padding: 11mm 13mm 9mm;
+    margin: 12mm auto;
+    background: var(--white);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    box-shadow: 0 3px 20px rgba(0,0,0,.08);
+    overflow: hidden;
+}
+
+.page-header {
+    height: 15mm;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1.5px solid var(--deep-green);
+    padding-bottom: 3mm;
+    margin-bottom: 6mm;
+}
+
+.brand-main {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+.brand-main img {
+    width: 39mm;
+    height: 8mm;
+    object-fit: contain;
+    object-position: left center;
+}
+
+.brand-tagline {
+    color: var(--muted);
+    font-size: 7pt;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.header-right {
+    text-align: right;
+    font-size: 8pt;
+    color: var(--muted);
+}
+
+.header-right strong {
+    display: block;
+    color: var(--ink);
+    font-size: 9pt;
+}
+
+.page-content {
+    flex: 1;
+    min-height: 0;
+}
+
+.page-footer {
+    flex-shrink: 0;
+    height: 11mm;
+    margin-top: 4mm;
+    border-top: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: 1fr 1.5fr 1fr;
+    gap: 4mm;
+    align-items: center;
+    font-size: 7pt;
+    color: var(--muted);
+}
+
+.footer-brand {
+    display: flex;
+    align-items: center;
+    gap: 2mm;
+}
+
+.footer-brand img {
+    width: 18mm;
+    height: 7mm;
+    object-fit: contain;
+}
+
+.footer-centre {
+    text-align: center;
+}
+
+.footer-right {
+    text-align: right;
+}
+
+h1, h2, h3, h4, p {
+    margin: 0;
+}
+
+h1 {
+    font-size: 28pt;
+    line-height: 1.13;
+    letter-spacing: -0.8px;
+    margin: 3mm 0;
+}
+
+h2 {
+    font-size: 22pt;
+    line-height: 1.18;
+    letter-spacing: -0.55px;
+    margin-bottom: 2mm;
+}
+
+h3 {
+    font-size: 12pt;
+    line-height: 1.3;
+    margin-bottom: 2mm;
+}
+
+h4 {
+    font-size: 9.5pt;
+    margin-bottom: 1mm;
+}
+
+p {
+    margin-bottom: 2.5mm;
+}
+
+.eyebrow {
+    color: var(--deep-green);
+    font-size: 8pt;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    font-weight: bold;
+    margin-bottom: 2mm;
+}
+
+.subtitle {
+    color: var(--muted);
+    font-size: 10pt;
+    line-height: 1.5;
+    margin-bottom: 5mm;
+}
+
+.section-intro {
+    color: var(--muted);
+    font-size: 9pt;
+    margin-bottom: 4mm;
+}
+
+.small {
+    font-size: 8pt;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.green {
+    color: var(--deep-green);
+}
+
+.red {
+    color: var(--red);
+}
+
+.amber {
+    color: var(--amber);
+}
+
+.bold {
+    font-weight: bold;
+}
+
+.mt-2 {
+    margin-top: 2mm;
+}
+
+.mt-3 {
+    margin-top: 3mm;
+}
+
+.mt-4 {
+    margin-top: 4mm;
+}
+
+.mt-5 {
+    margin-top: 5mm;
+}
+
+.mt-6 {
+    margin-top: 6mm;
+}
+
+.grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4mm;
+}
+
+.grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3mm;
+}
+
+.grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3mm;
+}
+
+.card {
+    border: 1px solid var(--line);
+    border-radius: 2.5mm;
+    padding: 4mm;
+    break-inside: avoid;
+}
+
+.soft-card {
+    background: var(--light);
+    border: 1px solid var(--line);
+    border-radius: 2.5mm;
+    padding: 4mm;
+}
+
+.kpi {
+    border: 1px solid var(--line);
+    border-top: 2.5px solid var(--deep-green);
+    border-radius: 2mm;
+    padding: 3.5mm;
+    min-height: 27mm;
+}
+
+.kpi-label {
+    color: var(--muted);
+    font-size: 8pt;
+    line-height: 1.25;
+    margin-bottom: 2mm;
+}
+
+.kpi-value {
+    font-size: 23pt;
+    line-height: 1.12;
+    font-weight: bold;
+    letter-spacing: -0.75px;
+}
+
+.kpi-detail {
+    font-size: 7.4pt;
+    color: var(--muted);
+    margin-top: 2mm;
+    line-height: 1.3;
+}
+
+.hero {
+    background: var(--deep-green);
+    color: white;
+    border-radius: 3mm;
+    padding: 7mm;
+    margin-bottom: 5mm;
+}
+
+.hero .eyebrow {
+    color: #BDEBD4;
+}
+
+.hero .subtitle {
+    color: #E3F5EB;
+    margin-bottom: 0;
+}
+
+.hero-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4mm;
+    margin-top: 5mm;
+    padding-top: 4mm;
+    border-top: 1px solid rgba(255,255,255,.25);
+}
+
+.hero-meta-label {
+    font-size: 7pt;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #BDEBD4;
+}
+
+.hero-meta-value {
+    font-size: 10pt;
+    font-weight: bold;
+    margin-top: 1mm;
+}
+
+.status-label {
+    font-size: 7.5pt;
+    font-weight: bold;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--deep-green);
+    background: var(--pale-green);
+    border-radius: 1mm;
+    padding: 1.5mm 2.5mm;
+    display: inline-block;
+}
+
+.finding {
+    border-left: 2.5px solid var(--green);
+    padding: 2.5mm 3mm;
+    margin-bottom: 2mm;
+    background: var(--light);
+}
+
+.finding-title {
+    font-size: 9pt;
+    font-weight: bold;
+    margin-bottom: 1mm;
+}
+
+.finding p {
+    font-size: 8.5pt;
+    margin: 0;
+}
+
+.note {
+    border-left: 2px solid var(--deep-green);
+    padding: 2.5mm 3.5mm;
+    background: var(--light);
+    color: #49564F;
+    font-size: 8pt;
+    line-height: 1.45;
+    margin-top: 3mm;
+}
+
+.warning-note {
+    border-left-color: var(--amber);
+    background: #FFF6EE;
+}
+
+.figure {
+    border: 1px solid var(--line);
+    padding: 3.5mm;
+    border-radius: 2.5mm;
+    margin-top: 3mm;
+    break-inside: avoid;
+}
+
+.figure-title {
+    font-size: 10.5pt;
+    font-weight: bold;
+    line-height: 1.25;
+    margin-bottom: 1mm;
+}
+
+.figure-subtitle {
+    font-size: 7.7pt;
+    color: var(--muted);
+    margin-bottom: 2mm;
+}
+
+.figure svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+}
+
+.chart-caption {
+    color: var(--muted);
+    font-size: 7.5pt;
+    line-height: 1.35;
+    margin-top: 2mm;
+}
+
+.legend {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2mm 4mm;
+    margin: 2mm 0;
+    font-size: 7.5pt;
+    color: var(--muted);
+}
+
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 1.5mm;
+}
+
+.legend-dot {
+    width: 2.8mm;
+    height: 2.8mm;
+    display: inline-block;
+    border-radius: .6mm;
+    flex-shrink: 0;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.2pt;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+
+th {
+    padding: 2.2mm 1.8mm;
+    background: var(--deep-green);
+    color: white;
+    text-align: left;
+    font-size: 7.6pt;
+    font-weight: bold;
+    vertical-align: bottom;
+}
+
+td {
+    padding: 2.1mm 1.8mm;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+}
+
+tbody tr:nth-child(even) {
+    background: #F7F9F8;
+}
+
+tr {
+    break-inside: avoid;
+}
+
+.compact-table {
+    font-size: 7.6pt;
+}
+
+.compact-table td {
+    padding: 1.8mm 1.5mm;
+}
+
+.compact-table th {
+    padding: 2mm 1.5mm;
+    font-size: 7pt;
+}
+
+.number {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.centre {
+    text-align: center;
+}
+
+.band {
+    display: inline-block;
+    min-width: 14mm;
+    padding: .8mm 1.5mm;
+    border-radius: 1mm;
+    font-size: 7.3pt;
+    font-weight: bold;
+    text-align: center;
+}
+
+.band-green {
+    background: #DDF4E8;
+    color: #067A48;
+}
+
+.band-yellow {
+    background: #FFF3C5;
+    color: #775B00;
+}
+
+.band-amber {
+    background: #FFE6D4;
+    color: #A64B0F;
+}
+
+.band-red {
+    background: #FBE1DE;
+    color: #A12821;
+}
+
+.band-na {
+    background: #E9EEEB;
+    color: #68736F;
+}
+
+.mini-stack {
+    display: flex;
+    height: 2.8mm;
+    width: 100%;
+    overflow: hidden;
+    border-radius: .8mm;
+    background: var(--line);
+}
+
+.mini-stack > span {
+    height: 100%;
+    display: inline-block;
+}
+
+.process {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3mm;
+    margin: 3mm 0;
+}
+
+.process-step {
+    background: var(--light);
+    border-top: 2px solid var(--deep-green);
+    padding: 3mm;
+    min-height: 24mm;
+    border-radius: 1mm;
+}
+
+.step-number {
+    color: var(--deep-green);
+    font-size: 8pt;
+    font-weight: bold;
+    margin-bottom: 1.5mm;
+}
+
+.step-name {
+    font-size: 8.5pt;
+    font-weight: bold;
+    margin-bottom: 1mm;
+}
+
+.step-desc {
+    font-size: 7.5pt;
+    color: var(--muted);
+}
+
+.evidence-card {
+    border: 1px solid var(--line);
+    border-radius: 2.5mm;
+    padding: 3.5mm;
+    margin-bottom: 4mm;
+    break-inside: avoid;
+}
+
+.evidence-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 4mm;
+    align-items: flex-start;
+    margin-bottom: 2.5mm;
+}
+
+.evidence-title {
+    font-size: 11pt;
+    font-weight: bold;
+}
+
+.evidence-meta {
+    font-size: 7.7pt;
+    color: var(--muted);
+    margin-top: 1mm;
+}
+
+.evidence-score {
+    text-align: right;
+    min-width: 32mm;
+}
+
+.evidence-score strong {
+    font-size: 21pt;
+    line-height: 1;
+    display: block;
+    margin-bottom: 1mm;
+}
+
+.photo-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3mm;
+}
+
+.photo-slot {
+    width: 100%;
+    height: 43mm;
+    border: 1.5px dashed #B9C7BF;
+    background: #F0F4F1;
+    border-radius: 1.5mm;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.photo-slot:empty::before {
+    content: "Photo not available";
+    color: #83948A;
+    font-size: 8pt;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+}
+
+.photo-slot img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+.photo-label {
+    color: var(--muted);
+    font-size: 7.3pt;
+    margin-top: 1mm;
+}
+
+.evidence-materials {
+    background: var(--light);
+    border-radius: 1.5mm;
+    padding: 2.5mm;
+    margin-top: 2.5mm;
+    font-size: 8pt;
+}
+
+.definition-row {
+    display: grid;
+    grid-template-columns: 49mm 1fr;
+    gap: 4mm;
+    border-bottom: 1px solid var(--line);
+    padding: 2.6mm 0;
+    font-size: 8.4pt;
+}
+
+.definition-name {
+    font-weight: bold;
+    color: var(--deep-green);
+}
+
+.empty-state {
+    background: var(--light);
+    padding: 5mm;
+    color: var(--muted);
+    text-align: center;
+    border-radius: 2mm;
+}
+
+@page {
+    size: A4 portrait;
+    margin: 0;
+}
+
+@media print {
+    html, body {
+        width: 210mm;
+        margin: 0;
+        padding: 0;
+        background: white;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .page {
+        margin: 0;
+        box-shadow: none;
+        width: 210mm;
+        height: 297mm;
+        break-after: page;
+        page-break-after: always;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .page:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<main id="report"></main>
+
+<script>
+"use strict";
+
+const DATA = __DATA__;
+
+/* =========================================================
+   01. REPORT CONFIGURATION
+   ========================================================= */
+
+const CONFIG = {
+    client: "__CLIENT__",
+    site: "__SITE__",
+    floor: "1st Floor",
+    month: "December",
+    shortMonth: "Dec",
+    year: 2026,
+    timezone: "Dubai time (UTC+4)",
+    status: "Internal pilot assessment",
+    product: "WASTEK Vision"
+};
+
+const C = {
+    deep: "#067A48",
+    green: "#09B96E",
+    ink: "#1A1A1A",
+    amber: "#FF812D",
+    red: "#C8382E",
+    yellow: "#F2CC4D",
+    muted: "#68736F",
+    line: "#DDE5E1",
+    light: "#F3F7F5",
+    grey: "#BAC6BF",
+    pale: "#E9F6EF"
+};
+
+const STREAMS = [
+    "General waste",
+    "Mixed recyclables",
+    "Paper & card",
+    "Organic/food",
+    "Glass",
+    "Hazardous",
+    "E-waste",
+    "Washroom tissue"
+];
+
+const STREAM_CODE = {
+    "General waste": "GW",
+    "Mixed recyclables": "MR",
+    "Paper & card": "PC",
+    "Organic/food": "OF",
+    "Glass": "GL",
+    "Hazardous": "HZ",
+    "E-waste": "EW",
+    "Washroom tissue": "WT"
+};
+
+const CODE_LABEL = {
+    GW: "General waste",
+    MR: "Mixed recyclables",
+    PC: "Paper & card",
+    OF: "Food Waste / composting",
+    GL: "Glass",
+    HZ: "Hazardous",
+    EW: "E-waste",
+    WT: "Washroom tissue",
+    UN: "Unclassified"
+};
+
+const CODE_COLOUR = {
+    GW: "#8D9992",
+    MR: "#09B96E",
+    PC: "#067A48",
+    OF: "#9BCB74",
+    GL: "#73B9B0",
+    HZ: "#C8382E",
+    EW: "#FF812D",
+    WT: "#C0DFCF",
+    UN: "#D6DEDA"
+};
+
+const RECOVERY_CODES = new Set([
+    "MR", "PC", "OF", "GL"
+]);
+
+const RECYCLING_CODES = new Set([
+    "MR", "PC", "GL"
+]);
+
+const RECOVERY_STREAMS = new Set([
+    "Mixed recyclables",
+    "Paper & card",
+    "Organic/food",
+    "Glass",
+    "Washroom tissue"
+]);
+
+const BAND_NAMES = [
+    "Green",
+    "Yellow",
+    "Amber",
+    "Red"
+];
+
+const BAND_COLOURS = [
+    C.green,
+    C.yellow,
+    C.amber,
+    C.red
+];
+
+const FILL_LABELS = {
+    "-1": "Not recorded",
+    0: "Empty",
+    1: "Quarter",
+    2: "Half",
+    3: "Three quarters",
+    4: "Full",
+    5: "Overflowing"
+};
+
+
+/* =========================================================
+   02. GENERAL UTILITIES
+   ========================================================= */
+
+const sum = values =>
+    values.reduce((total, value) => total + value, 0);
+
+const mean = values =>
+    values.length ? sum(values) / values.length : null;
+
+const divide = (a, b) =>
+    b ? a / b : null;
+
+const pct = (v, digits = 1) =>
+    v === null || v === undefined || !Number.isFinite(v)
+        ? "N/A"
+        : `${v.toFixed(digits)}%`;
+
+const num = v =>
+    v === null || v === undefined
+        ? "N/A"
+        : Number(v).toLocaleString("en-US");
+
+const percentage = (a, b) =>
+    b ? 100 * a / b : null;
+
+const displayStream = s =>
+    s === "Organic/food" ? "Food Waste" : s;
+
+const safe = value =>
+    String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+
+const unique = values =>
+    [...new Set(values)];
+
+const chunks = (items, size) => {
+    const result = [];
+    for (let i = 0; i < items.length; i += size) {
+        result.push(items.slice(i, i + size));
+    }
+    return result;
+};
+
+const rank = (items, key) =>
+    [...items].sort((a, b) =>
+        (b[key] ?? -Infinity) - (a[key] ?? -Infinity)
+    );
+
+const trimLabel = (value, max = 46) => {
+    const s = String(value);
+    return s.length > max
+        ? s.slice(0, max - 1) + "…"
+        : s;
+};
+
+function readableTime(time) {
+    return `${Number(time.slice(0,2))} ${CONFIG.shortMonth} ` +
+           `${time.slice(2,4)}:${time.slice(4,6)}`;
+}
+
+function ratingIndex(stream, value) {
+    if (value === null || value === undefined) return -1;
+
+    const limits = stream === "General waste"
+        ? [10, 25, 50]
+        : [5, 10, 20];
+
+    if (value <= limits[0]) return 0;
+    if (value <= limits[1]) return 1;
+    if (value <= limits[2]) return 2;
+    return 3;
+}
+
+function bandBadge(index) {
+    if (index < 0) {
+        return `<span class="band band-na">N/A</span>`;
+    }
+
+    const name = BAND_NAMES[index];
+
+    return `
+        <span class="band band-${name.toLowerCase()}">
+            ${name}
+        </span>
+    `;
+}
+
+function legend(items) {
+    return `
+        <div class="legend">
+            ${items.map(item => `
+                <span class="legend-item">
+                    <span class="legend-dot"
+                          style="background:${item.colour}">
+                    </span>
+                    ${safe(item.label)}
+                </span>
+            `).join("")}
+        </div>
+    `;
+}
+
+function bandLegend() {
+    return legend(BAND_NAMES.map((name, index) => ({
+        label: name,
+        colour: BAND_COLOURS[index]
+    })));
+}
+
+
+/* =========================================================
+   03. DATA VALIDATION AND NORMALISATION
+   ========================================================= */
+
+if (
+    !DATA ||
+    !Array.isArray(DATA.bins) ||
+    !Array.isArray(DATA.materials) ||
+    !Array.isArray(DATA.belongsIn) ||
+    !Array.isArray(DATA.inspections)
+) {
+    throw new Error("DATA does not match the required schema.");
+}
+
+if (DATA.materials.length !== DATA.belongsIn.length) {
+    throw new Error("Material and destination arrays do not match.");
+}
+
+const BINS = DATA.bins.map((row, index) => ({
+    index,
+    id: row[0],
+    location: row[1],
+    stream: row[2],
+    code: STREAM_CODE[row[2]] || "UN"
+}));
+
+const MATERIAL_LIBRARY = DATA.materials.map((name, index) => ({
+    index,
+    name,
+    code: DATA.belongsIn[index] || "UN",
+    other: name.startsWith("Other:")
+}));
+
+const INSPECTIONS = DATA.inspections.map((row, index) => {
+    const [time, binIndex, fill, reportedWrong, flat] = row;
+    const bin = BINS[binIndex];
+
+    if (!bin || !Array.isArray(flat) || flat.length % 3 !== 0) {
+        throw new Error(`Invalid inspection record at index ${index}.`);
+    }
+
+    const materials = [];
+
+    for (let i = 0; i < flat.length; i += 3) {
+        const libraryItem = MATERIAL_LIBRARY[flat[i]];
+
+        if (!libraryItem) {
+            throw new Error(
+                `Invalid material reference in inspection ${index}.`
+            );
+        }
+
+        materials.push({
+            ...libraryItem,
+            share: flat[i + 1],
+            belongs: flat[i + 2] === 1
+        });
+    }
+
+    const materialTotal = sum(materials.map(m => m.share));
+
+    const calculatedWrong = sum(
+        materials.filter(m => !m.belongs).map(m => m.share)
+    );
+
+    const recyclableWrong = sum(
+        materials
+            .filter(m => !m.belongs && RECYCLING_CODES.has(m.code))
+            .map(m => m.share)
+    );
+
+    const compostableWrong = sum(
+        materials
+            .filter(m => !m.belongs && m.code === "OF")
+            .map(m => m.share)
+    );
+
+    const correctlyPlacedRecovery = RECOVERY_STREAMS.has(bin.stream)
+        ? sum(
+            materials
+                .filter(m => m.belongs && RECOVERY_CODES.has(m.code))
+                .map(m => m.share)
+          )
+        : 0;
+
+    return {
+        index,
+        time: String(time),
+        day: Number(String(time).slice(0, 2)),
+        hour: Number(String(time).slice(2, 4)),
+        binIndex,
+        bin,
+        fill,
+        reportedWrong,
+        materials,
+        materialTotal,
+        calculatedWrong,
+        wrong: reportedWrong,
+        correct: 100 - reportedWrong,
+        recyclableWrong,
+        compostableWrong,
+        recoverableWrong: recyclableWrong + compostableWrong,
+        correctlyPlacedRecovery,
+        unknownShare: sum(
+            materials.filter(m => m.code === "UN").map(m => m.share)
+        ),
+        unknownWrong: sum(
+            materials
+                .filter(m => m.code === "UN" && !m.belongs)
+                .map(m => m.share)
+        ),
+        band: ratingIndex(bin.stream, reportedWrong)
+    };
+});
+
+const N = INSPECTIONS.length;
+
+if (!N) {
+    throw new Error("No scored inspections were provided.");
+}
+
+const DAYS = unique(INSPECTIONS.map(r => r.day))
+    .sort((a,b) => a-b);
+
+const FIRST_DAY = DAYS[0];
+const LAST_DAY = DAYS[DAYS.length - 1];
+
+const PERIOD = FIRST_DAY === LAST_DAY
+    ? `${FIRST_DAY} ${CONFIG.shortMonth} ${CONFIG.year}`
+    : `${FIRST_DAY} to ${LAST_DAY} ${CONFIG.shortMonth} ${CONFIG.year}`;
+
+const OBSERVED_BINS = unique(
+    INSPECTIONS.map(r => r.binIndex)
+);
+
+const LOCATIONS = unique(BINS.map(b => b.location));
+
+const OBSERVED_LOCATIONS = unique(
+    INSPECTIONS.map(r => r.bin.location)
+);
+
+const UNOBSERVED_BINS = BINS.filter(
+    b => !OBSERVED_BINS.includes(b.index)
+);
+
+const QA = {
+    materialTotalMismatch: INSPECTIONS.filter(
+        r => Math.abs(r.materialTotal - 100) > 0.0001
+    ).length,
+
+    scoringMismatch: INSPECTIONS.filter(
+        r => Math.abs(r.calculatedWrong - r.reportedWrong) > 0.0001
+    ).length,
+
+    invalidShare: INSPECTIONS.filter(
+        r =>
+            !Number.isFinite(r.wrong) ||
+            r.wrong < 0 ||
+            r.wrong > 100 ||
+            r.materials.some(m =>
+                !Number.isFinite(m.share) ||
+                m.share < 0 ||
+                m.share > 100
+            )
+    ).length,
+
+    emptyWithMaterials: INSPECTIONS.filter(
+        r => r.fill === 0 && r.materialTotal > 0
+    ).length,
+
+    missingFill: INSPECTIONS.filter(
+        r => r.fill === -1
+    ).length,
+
+    unclassifiedRecords: INSPECTIONS.filter(
+        r => r.materials.some(m => m.code === "UN")
+    ).length,
+
+    invalidFill: INSPECTIONS.filter(
+        r => !Object.prototype.hasOwnProperty.call(
+            FILL_LABELS, String(r.fill)
+        )
+    ).length
+};
+
+
+/* =========================================================
+   04. ANALYTICAL MODEL
+   ========================================================= */
+
+function groupStats(records) {
+    const n = records.length;
+
+    const bandCounts = BAND_NAMES.map((_, i) =>
+        records.filter(r => r.band === i).length
+    );
+
+    const wrongTotal = sum(records.map(r => r.wrong));
+
+    const recyclableWrongTotal = sum(
+        records.map(r => r.recyclableWrong)
+    );
+
+    const compostableWrongTotal = sum(
+        records.map(r => r.compostableWrong)
+    );
+
+    const recoverableWrongTotal =
+        recyclableWrongTotal + compostableWrongTotal;
+
+    return {
+        n,
+        wrongTotal,
+        meanWrong: mean(records.map(r => r.wrong)),
+        meanCorrect: mean(records.map(r => r.correct)),
+        meanRecoverableWrong: divide(recoverableWrongTotal, n),
+        meanRecyclableWrong: divide(recyclableWrongTotal, n),
+        meanCompostableWrong: divide(compostableWrongTotal, n),
+        recoverableWrongTotal,
+        recyclableWrongTotal,
+        compostableWrongTotal,
+
+        siteWrongContribution:
+            divide(wrongTotal, N),
+
+        siteLossContribution:
+            divide(recoverableWrongTotal, N),
+
+        shareOfObservedLoss: null,
+
+        meanCorrectRecovery: mean(
+            records.map(r => r.correctlyPlacedRecovery)
+        ),
+
+        meanUnknown: mean(records.map(r => r.unknownShare)),
+
+        meanUnknownWrong: mean(
+            records.map(r => r.unknownWrong)
+        ),
+
+        clean: records.filter(r => r.wrong === 0).length,
+
+        allWrong: records.filter(r => r.wrong === 100).length,
+
+        bandCounts,
+
+        bandShares: bandCounts.map(v => percentage(v, n)),
+
+        redShare: percentage(bandCounts[3], n),
+
+        minWrong: n
+            ? Math.min(...records.map(r => r.wrong))
+            : null,
+
+        maxWrong: n
+            ? Math.max(...records.map(r => r.wrong))
+            : null
+    };
+}
+
+const OVERALL = groupStats(INSPECTIONS);
+
+const TOTAL_LOSS = OVERALL.recoverableWrongTotal;
+
+const STREAM_STATS = STREAMS.map(stream => {
+    const records = INSPECTIONS.filter(
+        r => r.bin.stream === stream
+    );
+
+    const registered = BINS.filter(
+        b => b.stream === stream
+    ).length;
+
+    const observed = unique(records.map(
+        r => r.binIndex
+    )).length;
+
+    const stats = groupStats(records);
+
+    return {
+        stream,
+        name: displayStream(stream),
+        code: STREAM_CODE[stream],
+        registered,
+        observed,
+        records,
+        ...stats,
+        shareOfObservedLoss:
+            percentage(stats.recoverableWrongTotal, TOTAL_LOSS)
+    };
+});
+
+const SAMPLED_STREAMS = STREAM_STATS.filter(s => s.n > 0);
+
+const LOCATION_STATS = LOCATIONS.map(location => {
+    const records = INSPECTIONS.filter(
+        r => r.bin.location === location
+    );
+
+    const registered = BINS.filter(
+        b => b.location === location
+    ).length;
+
+    const stats = groupStats(records);
+
+    return {
+        name: location,
+        location,
+        registered,
+        observed: unique(
+            records.map(r => r.binIndex)
+        ).length,
+        records,
+        ...stats,
+        shareOfObservedLoss:
+            percentage(stats.recoverableWrongTotal, TOTAL_LOSS)
+    };
+});
+
+const BIN_STATS = BINS.map(bin => {
+    const records = INSPECTIONS.filter(
+        r => r.binIndex === bin.index
+    );
+
+    const stats = groupStats(records);
+
+    return {
+        ...bin,
+        name: bin.id,
+        records,
+        ...stats,
+        meanBand: ratingIndex(bin.stream, stats.meanWrong),
+        shareOfObservedLoss:
+            percentage(stats.recoverableWrongTotal, TOTAL_LOSS)
+    };
+});
+
+const MATERIAL_STATS = MATERIAL_LIBRARY.map(material => {
+    let total = 0;
+    let wrongTotal = 0;
+    let correctTotal = 0;
+
+    const seenIn = new Set();
+    const wrongIn = new Set();
+    const byLocation = {};
+    const byStream = {};
+
+    for (const record of INSPECTIONS) {
+        const occurrences = record.materials.filter(
+            m => m.index === material.index
+        );
+
+        for (const item of occurrences) {
+            total += item.share;
+            seenIn.add(record.index);
+
+            if (item.belongs) {
+                correctTotal += item.share;
+            } else {
+                wrongTotal += item.share;
+                wrongIn.add(record.index);
+
+                byLocation[record.bin.location] =
+                    (byLocation[record.bin.location] || 0) +
+                    item.share;
+
+                byStream[record.bin.stream] =
+                    (byStream[record.bin.stream] || 0) +
+                    item.share;
+            }
+        }
+    }
+
+    const locationRank = Object.entries(byLocation)
+        .sort((a,b) => b[1] - a[1]);
+
+    const streamRank = Object.entries(byStream)
+        .sort((a,b) => b[1] - a[1]);
+
+    return {
+        ...material,
+        total,
+        wrongTotal,
+        correctTotal,
+        appearances: seenIn.size,
+        wrongAppearances: wrongIn.size,
+        observedShare: divide(total, N),
+        wrongContribution: divide(wrongTotal, N),
+        wrongRate: percentage(wrongTotal, total),
+        recoverable: RECOVERY_CODES.has(material.code),
+
+        lossContribution: RECOVERY_CODES.has(material.code)
+            ? divide(wrongTotal, N)
+            : 0,
+
+        shareOfObservedLoss: RECOVERY_CODES.has(material.code)
+            ? percentage(wrongTotal, TOTAL_LOSS)
+            : 0,
+
+        topWrongLocation: locationRank[0]?.[0] || null,
+        topWrongStream: streamRank[0]?.[0] || null
+    };
+});
+
+const OBSERVED_MATERIALS = MATERIAL_STATS.filter(
+    m => m.total > 0
+);
+
+const RECOVERY_MATERIALS = rank(
+    MATERIAL_STATS.filter(
+        m => m.recoverable && m.wrongTotal > 0
+    ),
+    "lossContribution"
+);
+
+const WRONG_MATERIALS = rank(
+    MATERIAL_STATS.filter(m => m.wrongTotal > 0),
+    "wrongContribution"
+);
+
+const COMPOSITION_CODES = [
+    "GW", "MR", "PC", "OF", "GL", "HZ", "EW", "UN"
+];
+
+const CODE_STATS = COMPOSITION_CODES.map(code => {
+    const materials = MATERIAL_STATS.filter(m => m.code === code);
+
+    return {
+        code,
+        name: CODE_LABEL[code],
+        total: sum(materials.map(m => m.total)),
+        observedShare: divide(
+            sum(materials.map(m => m.total)), N
+        ),
+        wrongContribution: divide(
+            sum(materials.map(m => m.wrongTotal)), N
+        ),
+        colour: CODE_COLOUR[code]
+    };
+});
+
+const DAILY_STATS = DAYS.map(day => ({
+    day,
+    name: `${day} ${CONFIG.shortMonth}`,
+    ...groupStats(INSPECTIONS.filter(r => r.day === day))
+}));
+
+const FILL_STATS = [0,1,2,3,4,5,-1].map(fill => {
+    const records = INSPECTIONS.filter(r => r.fill === fill);
+
+    return {
+        fill,
+        name: FILL_LABELS[fill],
+        ...groupStats(records),
+        frequency: percentage(records.length, N)
+    };
+});
+
+const HOURS = unique(INSPECTIONS.map(r => r.hour))
+    .sort((a,b) => a-b);
+
+const HOUR_STATS = HOURS.map(hour => ({
+    hour,
+    name: `${String(hour).padStart(2,"0")}:00`,
+    n: INSPECTIONS.filter(r => r.hour === hour).length
+}));
+
+const RECOVERY_OBSERVED =
+    OVERALL.meanCorrectRecovery;
+
+const RECOVERY_MISPLACED =
+    OVERALL.meanRecoverableWrong;
+
+const RECOVERY_IDENTIFIED_POTENTIAL =
+    RECOVERY_OBSERVED + RECOVERY_MISPLACED;
+
+const RECOVERY_REMAINDER =
+    100 - RECOVERY_IDENTIFIED_POTENTIAL;
+
+
+/* =========================================================
+   05. SVG VISUALISATION ENGINE
+   ========================================================= */
+
+function svgStart(w, h, label) {
+    return `
+        <svg xmlns="http://www.w3.org/2000/svg"
+             viewBox="0 0 ${w} ${h}"
+             role="img"
+             aria-label="${safe(label)}">
+    `;
+}
+
+function svgText(x, y, text, options = {}) {
+    return `
+        <text x="${x}" y="${y}"
+              fill="${options.colour || C.ink}"
+              font-family="Arial, Helvetica, sans-serif"
+              font-size="${options.size || 11}"
+              font-weight="${options.bold ? 700 : 400}"
+              text-anchor="${options.anchor || "start"}">
+            ${safe(text)}
+        </text>
+    `;
+}
+
+function rect(x,y,w,h,fill,rx=0,extra="") {
+    return `
+        <rect x="${x}" y="${y}"
+              width="${Math.max(0,w)}"
+              height="${Math.max(0,h)}"
+              fill="${fill}" rx="${rx}" ${extra}/>
+    `;
+}
+
+function line(x1,y1,x2,y2,stroke=C.line,width=1,dash="") {
+    return `
+        <line x1="${x1}" y1="${y1}"
+              x2="${x2}" y2="${y2}"
+              stroke="${stroke}"
+              stroke-width="${width}"
+              ${dash ? `stroke-dasharray="${dash}"` : ""}/>
+    `;
+}
+
+function figure(title, subtitle, chart, caption = "", legendHtml = "") {
+    return `
+        <div class="figure">
+            <div class="figure-title">${safe(title)}</div>
+            ${subtitle
+                ? `<div class="figure-subtitle">${safe(subtitle)}</div>`
+                : ""}
+            ${legendHtml}
+            ${chart}
+            ${caption
+                ? `<div class="chart-caption">${safe(caption)}</div>`
+                : ""}
+        </div>
+    `;
+}
+
+function horizontalBars(rows, options = {}) {
+    const width = 700;
+    const left = options.left || 252;
+    const right = 60;
+    const top = 25;
+
+    const series = options.series || [{
+        key: "value",
+        colour: C.deep
+    }];
+
+    const barH = series.length > 1 ? 9 : 13;
+    const rowH = options.rowHeight ||
+        (series.length > 1 ? 37 : 25);
+
+    const maxData = Math.max(
+        0,
+        ...rows.flatMap(r =>
+            series.map(s => r[s.key] || 0)
+        )
+    );
+
+    const max = options.max ||
+        Math.max(1, Math.ceil(maxData / 5) * 5);
+
+    const plotW = width - left - right;
+    const height = top + rows.length * rowH + 12;
+    const ticks = options.ticks || 4;
+
+    let out = svgStart(width, height, options.label || "Bar chart");
+
+    for (let i = 0; i <= ticks; i++) {
+        const value = max * i / ticks;
+        const x = left + plotW * i / ticks;
+
+        out += line(x, top - 5, x, height - 7);
+
+        out += svgText(
+            x, 12,
+            options.integer
+                ? num(Math.round(value))
+                : `${Number(value.toFixed(1))}%`,
+            {
+                size: 9,
+                colour: C.muted,
+                anchor: "middle"
+            }
+        );
+    }
+
+    rows.forEach((row, i) => {
+        const y = top + i * rowH;
+
+        out += `
+            <g>
+                <title>${safe(row.label)}</title>
+                ${svgText(
+                    left - 9,
+                    y + rowH / 2 + 3,
+                    trimLabel(row.label, options.labelLength || 43),
+                    {
+                        size: options.labelSize || 10.4,
+                        anchor: "end"
+                    }
+                )}
+        `;
+
+        series.forEach((s, si) => {
+            const value = row[s.key];
+            const barY = y + (
+                series.length === 1
+                    ? (rowH - barH) / 2
+                    : 5 + si * (barH + 5)
+            );
+
+            if (value === null || value === undefined) {
+                out += svgText(
+                    left + 5, barY + barH - 1, "N/A",
+                    { size: 9, colour: C.muted }
+                );
+                return;
+            }
+
+            const w = Math.max(0, value / max * plotW);
+
+            out += rect(
+                left, barY, w, barH,
+                row.colour || s.colour,
+                2
+            );
+
+            const formatted = options.integer
+                ? num(value)
+                : pct(value, options.digits ?? 1);
+
+            out += svgText(
+                left + w + 5,
+                barY + barH - 1,
+                formatted,
+                {
+                    size: 9.8,
+                    bold: true,
+                    colour: C.ink
+                }
+            );
+        });
+
+        out += "</g>";
+    });
+
+    return out + "</svg>";
+}
+
+function stackedBands(rows) {
+    const width = 700;
+    const left = 180;
+    const right = 42;
+    const top = 26;
+    const rowH = 32;
+    const plotW = width - left - right;
+    const height = top + rows.length * rowH + 12;
+
+    let out = svgStart(width, height, "Inspection rating distribution");
+
+    [0,25,50,75,100].forEach(value => {
+        const x = left + plotW * value / 100;
+
+        out += line(x,top-6,x,height-7);
+
+        out += svgText(
+            x,12,`${value}%`,
+            { size:9, colour:C.muted, anchor:"middle" }
+        );
+    });
+
+    rows.forEach((row,i) => {
+        const y = top + i * rowH + 6;
+
+        out += svgText(
+            left-9,y+11,
+            trimLabel(row.name,31),
+            { size:10.3, anchor:"end" }
+        );
+
+        if (!row.n) {
+            out += svgText(
+                left+7,y+11,"Not observed",
+                { size:10, colour:C.muted }
+            );
+            return;
+        }
+
+        let x = left;
+
+        row.bandShares.forEach((share,bi) => {
+            const w = plotW * share / 100;
+
+            out += rect(x,y,w,18,BAND_COLOURS[bi],0);
+
+            if (share >= 10) {
+                out += svgText(
+                    x+w/2,y+12,pct(share,0),
+                    {
+                        size:9,
+                        bold:true,
+                        anchor:"middle",
+                        colour:bi===1 ? C.ink : "#FFFFFF"
+                    }
+                );
+            }
+
+            x += w;
+        });
+
+        out += svgText(
+            left+plotW+7,y+12,`n=${row.n}`,
+            { size:9, colour:C.muted }
+        );
+    });
+
+    return out + "</svg>";
+}
+
+function donut(segments, centreValue, centreLabel) {
+    const width = 300;
+    const height = 215;
+    const cx = 150;
+    const cy = 101;
+    const radius = 76;
+    const circumference = 2 * Math.PI * radius;
+
+    const total = sum(segments.map(s => s.value));
+
+    let out = svgStart(width,height,centreLabel);
+
+    out += `
+        <circle cx="${cx}" cy="${cy}" r="${radius}"
+                fill="none" stroke="${C.light}" stroke-width="23"/>
+    `;
+
+    let offset = 0;
+
+    segments.forEach(segment => {
+        const length = total
+            ? circumference * segment.value / total
+            : 0;
+
+        out += `
+            <circle cx="${cx}" cy="${cy}" r="${radius}"
+                    fill="none"
+                    stroke="${segment.colour}"
+                    stroke-width="23"
+                    stroke-dasharray="${length} ${circumference}"
+                    stroke-dashoffset="${-offset}"
+                    transform="rotate(-90 ${cx} ${cy})">
+                <title>${safe(segment.label)}: ${pct(segment.value)}</title>
+            </circle>
+        `;
+
+        offset += length;
+    });
+
+    out += svgText(cx,cy+2,centreValue,{
+        size:31,
+        bold:true,
+        anchor:"middle"
+    });
+
+    out += svgText(cx,cy+22,centreLabel,{
+        size:10,
+        colour:C.muted,
+        anchor:"middle"
+    });
+
+    return out + "</svg>";
+}
+
+function segmentLegend(segments) {
+    return segments.map(s => `
+        <div style="display:flex;justify-content:space-between;
+                    align-items:center;gap:3mm;margin:1.5mm 0;
+                    font-size:8pt">
+            <span class="legend-item">
+                <span class="legend-dot"
+                      style="background:${s.colour}"></span>
+                ${safe(s.label)}
+            </span>
+            <strong>${pct(s.value)}</strong>
+        </div>
+    `).join("");
+}
+
+function stackedComposition(segments) {
+    const width = 700;
+    const plotW = 670;
+    const left = 15;
+    const total = sum(segments.map(s => s.value));
+
+    let out = svgStart(width,65,"Observed material composition");
+
+    let x = left;
+
+    for (const segment of segments) {
+        const w = total
+            ? plotW * segment.value / total
+            : 0;
+
+        out += rect(x,10,w,31,segment.colour);
+
+        if (w > 43) {
+            out += svgText(
+                x+w/2,30,pct(segment.value,0),
+                {
+                    size:11,
+                    bold:true,
+                    anchor:"middle",
+                    colour:
+                        segment.colour === CODE_COLOUR.OF ||
+                        segment.colour === CODE_COLOUR.UN
+                            ? C.ink : "#FFFFFF"
+                }
+            );
+        }
+
+        x += w;
+    }
+
+    [0,25,50,75,100].forEach(value => {
+        const x = left + plotW * value / 100;
+
+        out += svgText(x,57,`${value}%`,{
+            size:9,
+            colour:C.muted,
+            anchor:"middle"
+        });
+    });
+
+    return out + "</svg>";
+}
+
+function dailyTrend(rows) {
+    const width = 700;
+    const height = 235;
+    const left = 50;
+    const right = 55;
+    const top = 22;
+    const bottom = 49;
+    const plotW = width-left-right;
+    const plotH = height-top-bottom;
+
+    const series = [
+        {
+            key:"meanWrong",
+            colour:C.red
+        },
+        {
+            key:"meanCorrect",
+            colour:C.deep
+        },
+        {
+            key:"meanRecoverableWrong",
+            colour:C.amber
+        }
+    ];
+
+    const xFor = i => rows.length === 1
+        ? left+plotW/2
+        : left+plotW*i/(rows.length-1);
+
+    const yFor = value =>
+        top+plotH*(1-value/100);
+
+    let out = svgStart(width,height,"Daily inspection performance");
+
+    [0,25,50,75,100].forEach(value => {
+        const y = yFor(value);
+
+        out += line(left,y,width-right,y);
+        out += svgText(
+            left-10,y+4,`${value}%`,
+            {size:10,colour:C.muted,anchor:"end"}
+        );
+    });
+
+    rows.forEach((row,i) => {
+        const x = xFor(i);
+
+        out += line(
+            x,top,x,top+plotH,
+            C.line,1,"3 4"
+        );
+
+        out += svgText(
+            x,height-25,row.name,
+            {size:11,bold:true,anchor:"middle"}
+        );
+
+        out += svgText(
+            x,height-11,`n=${row.n}`,
+            {size:9,colour:C.muted,anchor:"middle"}
+        );
+    });
+
+    series.forEach((s,si) => {
+        const path = rows.map((row,i) =>
+            `${i===0?"M":"L"}${xFor(i)},${yFor(row[s.key])}`
+        ).join(" ");
+
+        out += `
+            <path d="${path}" fill="none"
+                  stroke="${s.colour}"
+                  stroke-width="2.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"/>
+        `;
+
+        rows.forEach((row,i) => {
+            const x = xFor(i);
+            const y = yFor(row[s.key]);
+
+            out += `
+                <circle cx="${x}" cy="${y}" r="4"
+                        fill="${s.colour}"
+                        stroke="#FFFFFF" stroke-width="1.5"/>
+            `;
+
+            out += svgText(
+                x + (si===1 ? 14 : -14),
+                y + (si===1 ? 13 : -9),
+                pct(row[s.key]),
+                {
+                    size:10,
+                    colour:s.colour,
+                    bold:true,
+                    anchor:si===1?"start":"end"
+                }
+            );
+        });
+    });
+
+    return out + "</svg>";
+}
+
+function hourlyChart(rows) {
+    const width = 700;
+    const height = 145;
+    const left = 30;
+    const right = 15;
+    const top = 17;
+    const bottom = 31;
+    const plotH = height-top-bottom;
+    const plotW = width-left-right;
+
+    const max = Math.max(1,...rows.map(r=>r.n));
+    const step = plotW/Math.max(1,rows.length);
+    const barW = Math.min(35,step*.64);
+
+    let out = svgStart(width,height,"Inspection activity by hour");
+
+    out += line(left,top+plotH,width-right,top+plotH);
+
+    rows.forEach((row,i) => {
+        const h = plotH*row.n/max;
+        const x = left+i*step+(step-barW)/2;
+        const y = top+plotH-h;
+
+        out += rect(x,y,barW,h,C.deep,2);
+
+        out += svgText(
+            x+barW/2,y-5,num(row.n),
+            {size:10,bold:true,anchor:"middle"}
+        );
+
+        out += svgText(
+            x+barW/2,height-13,row.name,
+            {size:9,colour:C.muted,anchor:"middle"}
+        );
+    });
+
+    return out + "</svg>";
+}
+
+function routeMatrix(rows) {
+    const destinations = [
+        "GW","MR","PC","OF","GL","HZ","EW","UN"
+    ];
+
+    const width = 700;
+    const left = 162;
+    const top = 47;
+    const cw = 59;
+    const ch = 32;
+    const height = top+rows.length*ch+9;
+
+    let out = svgStart(
+        width,height,
+        "Out-of-place material routing matrix"
+    );
+
+    destinations.forEach((code,i) => {
+        const x = left+i*cw+cw/2;
+
+        out += svgText(
+            x,17,code,
+            {size:11,bold:true,anchor:"middle"}
+        );
+
+        out += svgText(
+            x,31,
+            trimLabel({
+                GW:"General",
+                MR:"Mixed",
+                PC:"Paper",
+                OF:"Compost",
+                GL:"Glass",
+                HZ:"Hazard",
+                EW:"E-waste",
+                UN:"Unknown"
+            }[code],10),
+            {size:8,colour:C.muted,anchor:"middle"}
+        );
+    });
+
+    rows.forEach((row,ri) => {
+        const y = top+ri*ch;
+
+        out += svgText(
+            left-10,y+17,
+            trimLabel(row.name,26),
+            {size:10.4,anchor:"end"}
+        );
+
+        destinations.forEach((code,ci) => {
+            let value = null;
+
+            if(row.n) {
+                value = divide(
+                    sum(row.records.map(r =>
+                        sum(r.materials.filter(
+                            m=>!m.belongs && m.code===code
+                        ).map(m=>m.share))
+                    )),
+                    row.n
+                );
+            }
+
+            const x = left+ci*cw;
+            const opacity = value === null
+                ? 0
+                : Math.min(.85,.09+value/100*.9);
+
+            out += rect(
+                x+1,y+1,cw-3,ch-3,
+                value === null || value === 0
+                    ? C.light : C.amber,
+                3,
+                value !== null && value > 0
+                    ? `fill-opacity="${opacity}"`
+                    : ""
+            );
+
+            out += svgText(
+                x+cw/2,y+19,
+                value === null ? "N/A" : pct(value),
+                {
+                    size:10,
+                    bold:value!==null && value>0,
+                    anchor:"middle",
+                    colour:value===null || value===0
+                        ? C.muted : C.ink
+                }
+            );
+        });
+
+        out += svgText(
+            651,y+19,`n=${row.n}`,
+            {size:9,colour:C.muted}
+        );
+    });
+
+    return out + "</svg>";
+}
+
+
+/* =========================================================
+   06. REPORT COMPONENTS
+   ========================================================= */
+
+const PAGES = [];
+
+function addPage(section, title, content, intro = "") {
+    PAGES.push({
+        section,
+        title,
+        content: `
+            <div class="eyebrow">${safe(section)}</div>
+            <h2>${safe(title)}</h2>
+            ${intro
+                ? `<p class="section-intro">${safe(intro)}</p>`
+                : ""}
+            ${content}
+        `
+    });
+}
+
+function kpi(label,value,detail="",colour=C.ink) {
+    return `
+        <div class="kpi">
+            <div class="kpi-label">${safe(label)}</div>
+            <div class="kpi-value" style="color:${colour}">
+                ${safe(value)}
+            </div>
+            <div class="kpi-detail">${safe(detail)}</div>
+        </div>
+    `;
+}
+
+function finding(title,body) {
+    return `
+        <div class="finding">
+            <div class="finding-title">${safe(title)}</div>
+            <p>${safe(body)}</p>
+        </div>
+    `;
+}
+
+function note(body,warning=false) {
+    return `
+        <div class="note ${warning?"warning-note":""}">
+            ${safe(body)}
+        </div>
+    `;
+}
+
+function table(headers,rows,options={}) {
+    const numericColumns = options.numericColumns || [];
+
+    return `
+        <table class="${options.compact?"compact-table":""}">
+            <thead>
+                <tr>
+                    ${headers.map((h,i)=>`
+                        <th class="${
+                            numericColumns.includes(i)?"number":""
+                        }">${safe(h)}</th>
+                    `).join("")}
+                </tr>
+            </thead>
+            <tbody>
+                ${rows.map(row=>`
+                    <tr>
+                        ${row.map((value,i)=>`
+                            <td class="${
+                                numericColumns.includes(i)?"number":""
+                            }">${value}</td>
+                        `).join("")}
+                    </tr>
+                `).join("")}
+            </tbody>
+        </table>
+    `;
+}
+
+function miniStack(stats) {
+    if (!stats.n) return `<span class="muted">N/A</span>`;
+
+    return `
+        <div class="mini-stack">
+            ${stats.bandShares.map((share,i)=>`
+                <span style="width:${share}%;
+                             background:${BAND_COLOURS[i]}"
+                      title="${BAND_NAMES[i]}: ${pct(share)}">
+                </span>
+            `).join("")}
+        </div>
+    `;
+}
+
+function definition(name,description) {
+    return `
+        <div class="definition-row">
+            <div class="definition-name">${safe(name)}</div>
+            <div>${safe(description)}</div>
+        </div>
+    `;
+}
+
+
+/* =========================================================
+   07. EXECUTIVE SUMMARY
+   ========================================================= */
+
+const TOP_LOSS_LOCATION = rank(
+    LOCATION_STATS.filter(s=>s.n),
+    "recoverableWrongTotal"
+)[0];
+
+const TOP_LOSS_MATERIAL = RECOVERY_MATERIALS[0];
+
+const TOP_WRONG_STREAM = rank(
+    SAMPLED_STREAMS,"meanWrong"
+)[0];
+
+const TOP_WRONG_MATERIAL = WRONG_MATERIALS[0];
+
+const sortingSegments = [
+    {
+        label:"Correctly placed",
+        value:OVERALL.meanCorrect,
+        colour:C.green
+    },
+    {
+        label:"Out of place",
+        value:OVERALL.meanWrong,
+        colour:C.red
+    }
+];
+
+const recoverySegments = [
+    {
+        label:"Correct recovery placement",
+        value:RECOVERY_OBSERVED,
+        colour:C.deep
+    },
+    {
+        label:"Misplaced recoverable material",
+        value:RECOVERY_MISPLACED,
+        colour:C.amber
+    },
+    {
+        label:"Remaining observed material",
+        value:RECOVERY_REMAINDER,
+        colour:C.grey
+    }
+];
+
+PAGES.push({
+    section:"Executive summary",
+    title:"Pilot assessment",
+    content:`
+        <div class="hero">
+            <div class="eyebrow">WASTEK Vision | Pilot assessment</div>
+            <h1>Waste Sorting &<br>Recovery Opportunity</h1>
+
+            <div class="subtitle">
+                Photo-based assessment of material placement,
+                sorting performance and recovery opportunities.
+            </div>
+
+            <div class="hero-meta">
+                <div>
+                    <div class="hero-meta-label">Client and site</div>
+                    <div class="hero-meta-value">
+                        ${safe(CONFIG.client)}
+                    </div>
+                    <div class="small">
+                        ${safe(CONFIG.site)}, ${safe(CONFIG.floor)}
+                    </div>
+                </div>
+                <div>
+                    <div class="hero-meta-label">Assessment period</div>
+                    <div class="hero-meta-value">${safe(PERIOD)}</div>
+                    <div class="small">Internal pilot assessment</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid-3">
+            ${kpi(
+                "Scored inspections",
+                num(N),
+                `${DAYS.length} observed calendar days`
+            )}
+
+            ${kpi(
+                "Bin coverage",
+                pct(percentage(OBSERVED_BINS.length,BINS.length)),
+                `${OBSERVED_BINS.length} of ${BINS.length} registered bins`
+            )}
+
+            ${kpi(
+                "Mean sorting score",
+                pct(OVERALL.meanCorrect),
+                "Correctly placed apparent volume",
+                C.deep
+            )}
+        </div>
+
+        <div class="grid-2 mt-4">
+            <div class="card">
+                <h3>Observed sorting performance</h3>
+
+                ${donut(
+                    sortingSegments,
+                    pct(OVERALL.meanWrong),
+                    "Out of place"
+                )}
+
+                ${segmentLegend(sortingSegments)}
+            </div>
+
+            <div class="card">
+                <h3>Recovery placement opportunity</h3>
+
+                ${donut(
+                    recoverySegments,
+                    pct(RECOVERY_IDENTIFIED_POTENTIAL),
+                    "Identified recovery share"
+                )}
+
+                ${segmentLegend(recoverySegments)}
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <h3>Key findings</h3>
+
+            ${finding(
+                "Sorting performance",
+                `${pct(OVERALL.meanWrong)} of apparent material volume `+
+                `was out of place on average. `+
+                `${OVERALL.bandCounts[3]} of ${N} inspections were `+
+                `rated red under their applicable stream thresholds.`
+            )}
+
+            ${TOP_LOSS_MATERIAL ? finding(
+                "Material recovery opportunity",
+                `${TOP_LOSS_MATERIAL.name} was the largest identified `+
+                `misplaced recoverable material, contributing `+
+                `${pct(TOP_LOSS_MATERIAL.shareOfObservedLoss)} `+
+                `of the observed recoverable misplacement.`
+            ) : ""}
+
+            ${TOTAL_LOSS > 0 && TOP_LOSS_LOCATION ? finding(
+                "Location priority",
+                `${TOP_LOSS_LOCATION.name} contributed `+
+                `${pct(TOP_LOSS_LOCATION.shareOfObservedLoss)} of `+
+                `the observed recoverable misplacement across `+
+                `${TOP_LOSS_LOCATION.n} scored inspections.`
+            ) : ""}
+        </div>
+
+        ${note(
+            "All volume shares are apparent-volume observations. "+
+            "Each scored inspection contributes equally. "+
+            "Recovery placement indicates sorting opportunity, "+
+            "not verified recycling, composting or landfill diversion."
+        )}
+    `
+});
+
+
+/* =========================================================
+   08. PILOT COVERAGE AND DATA QUALITY
+   ========================================================= */
+
+addPage(
+    "01 | Assessment scope",
+    "Pilot coverage and data quality",
+    `
+        <div class="process">
+            <div class="process-step">
+                <div class="step-number">01</div>
+                <div class="step-name">Identify</div>
+                <div class="step-desc">
+                    Cleaner scans the bin QR card.
+                </div>
+            </div>
+
+            <div class="process-step">
+                <div class="step-number">02</div>
+                <div class="step-name">Capture</div>
+                <div class="step-desc">
+                    Top view and removed-bag side view.
+                </div>
+            </div>
+
+            <div class="process-step">
+                <div class="step-number">03</div>
+                <div class="step-name">Analyse</div>
+                <div class="step-desc">
+                    AI identifies material shares and placement.
+                </div>
+            </div>
+
+            <div class="process-step">
+                <div class="step-number">04</div>
+                <div class="step-name">Report</div>
+                <div class="step-desc">
+                    Results linked to bins, locations and evidence.
+                </div>
+            </div>
+        </div>
+
+        <div class="grid-4 mt-3">
+            ${kpi("Registered bins",num(BINS.length))}
+            ${kpi("Observed bins",num(OBSERVED_BINS.length))}
+            ${kpi(
+                "Observed locations",
+                num(OBSERVED_LOCATIONS.length),
+                `Of ${LOCATIONS.length} registered locations`
+            )}
+            ${kpi(
+                "Observed materials",
+                num(OBSERVED_MATERIALS.length),
+                "Includes Other classifications"
+            )}
+        </div>
+
+        ${figure(
+            "Bin coverage by stream",
+            "Registered bins compared with bins having scored inspections.",
+            horizontalBars(
+                STREAM_STATS.map(s=>({
+                    label:s.name,
+                    registered:s.registered,
+                    observed:s.observed
+                })),
+                {
+                    integer:true,
+                    max:Math.max(
+                        4,
+                        Math.ceil(
+                            Math.max(...STREAM_STATS.map(s=>s.registered))/4
+                        )*4
+                    ),
+                    series:[
+                        {key:"registered",colour:C.grey},
+                        {key:"observed",colour:C.deep}
+                    ],
+                    left:170,
+                    rowHeight:33
+                }
+            ),
+            "A bin without a scored inspection has not been assessed.",
+            legend([
+                {label:"Registered bins",colour:C.grey},
+                {label:"Observed bins",colour:C.deep}
+            ])
+        )}
+
+        <h3 class="mt-4">Data integrity checks</h3>
+
+        ${table(
+            ["Validation check","Records","Interpretation"],
+            [
+                [
+                    "Material shares not summing to 100%",
+                    num(QA.materialTotalMismatch),
+                    QA.materialTotalMismatch
+                        ?"Review composition totals."
+                        :"No discrepancy identified."
+                ],
+                [
+                    "Reported score differs from item flags",
+                    num(QA.scoringMismatch),
+                    QA.scoringMismatch
+                        ?"Review scoring calculation."
+                        :"Scores reconcile with item flags."
+                ],
+                [
+                    "Invalid percentage values",
+                    num(QA.invalidShare),
+                    QA.invalidShare
+                        ?"Review source records."
+                        :"No invalid values identified."
+                ],
+                [
+                    "Empty fill level with visible materials",
+                    num(QA.emptyWithMaterials),
+                    "Potential fill-level inconsistency."
+                ],
+                [
+                    "Fill level not recorded",
+                    num(QA.missingFill),
+                    "Excluded from known fill-level groups."
+                ],
+                [
+                    "Unrecognised fill-level code",
+                    num(QA.invalidFill),
+                    QA.invalidFill
+                        ?"Review fill-level entry."
+                        :"No invalid codes identified."
+                ],
+                [
+                    "Inspections with unclassified materials",
+                    num(QA.unclassifiedRecords),
+                    "Destination cannot be confirmed for these items."
+                ]
+            ],
+            {numericColumns:[1],compact:true}
+        )}
+
+        ${note(
+            "Only scored inspections contained in DATA are included. "+
+            "Pending and failed scoring records are excluded. "+
+            "Their totals are not encoded in DATA, so the overall "+
+            "capture-to-score success rate cannot be calculated. "+
+            "Fill level is not used to scale apparent-volume shares.",
+            true
+        )}
+    `,
+    `Assessment of ${CONFIG.site}, ${CONFIG.floor}, based on scored photo inspections.`
+);
+
+
+/* =========================================================
+   09. STREAM PERFORMANCE
+   ========================================================= */
+
+addPage(
+    "02 | Sorting performance",
+    "Performance by waste stream",
+    `
+        ${figure(
+            "Mean out-of-place share",
+            "Average percentage of apparent volume in the wrong bin stream.",
+            horizontalBars(
+                rank(SAMPLED_STREAMS,"meanWrong").map(s=>({
+                    label:`${s.name} (n=${s.n})`,
+                    value:s.meanWrong,
+                    colour:BAND_COLOURS[
+                        ratingIndex(s.stream,s.meanWrong)
+                    ]
+                })),
+                {max:100,left:205}
+            ),
+            "Bar colour represents the rating band of the stream mean. "+
+            "Inspection-level ratings are shown separately below."
+        )}
+
+        ${figure(
+            "Inspection rating distribution",
+            "Share of scored inspections within each applicable rating band.",
+            stackedBands(STREAM_STATS),
+            "Each inspection is classified using the thresholds for its own stream.",
+            bandLegend()
+        )}
+
+        <h3 class="mt-4">Stream performance register</h3>
+
+        ${table(
+            [
+                "Stream",
+                "Scored",
+                "Mean wrong",
+                "Mean band",
+                "Red share",
+                "Observed range"
+            ],
+            STREAM_STATS.map(s=>[
+                safe(s.name),
+                num(s.n),
+                pct(s.meanWrong),
+                bandBadge(ratingIndex(s.stream,s.meanWrong)),
+                pct(s.redShare),
+                s.n
+                    ? `${pct(s.minWrong,0)} to ${pct(s.maxWrong,0)}`
+                    :"N/A"
+            ]),
+            {numericColumns:[1,2,4,5],compact:true}
+        )}
+
+        ${TOP_WRONG_STREAM ? note(
+            `${TOP_WRONG_STREAM.name} had the highest mean out-of-place `+
+            `share at ${pct(TOP_WRONG_STREAM.meanWrong)}, based on `+
+            `${TOP_WRONG_STREAM.n} scored inspections. `+
+            `Compare this result alongside sample coverage.`
+        ) : ""}
+    `,
+    "Sorting performance is evaluated against the intended stream "+
+    "of each inspected bin."
+);
+
+
+/* =========================================================
+   10. LOCATION PERFORMANCE
+   ========================================================= */
+
+const RANKED_LOCATIONS = rank(
+    LOCATION_STATS.filter(s=>s.n),
+    "recoverableWrongTotal"
+);
+
+chunks(RANKED_LOCATIONS,13).forEach((group,pageIndex,allGroups)=>{
+    addPage(
+        "03 | Spatial analysis",
+        allGroups.length>1
+            ? `Location performance (${pageIndex+1}/${allGroups.length})`
+            :"Location performance",
+        `
+            ${figure(
+                "Recoverable misplacement by location",
+                "Locations ranked by their contribution to the observed recovery opportunity.",
+                horizontalBars(
+                    group.map(s=>({
+                        label:`${s.name} (n=${s.n})`,
+                        recycling:divide(s.recyclableWrongTotal,N),
+                        composting:divide(s.compostableWrongTotal,N)
+                    })),
+                    {
+                        left:230,
+                        rowHeight:34,
+                        series:[
+                            {key:"recycling",colour:C.deep},
+                            {key:"composting",colour:C.amber}
+                        ]
+                    }
+                ),
+                "Percentage-point contribution to the full inspection dataset. "+
+                "Frequently inspected locations can contribute more.",
+                legend([
+                    {label:"Misplaced recyclables",colour:C.deep},
+                    {label:"Misplaced compostables",colour:C.amber}
+                ])
+            )}
+
+            <h3 class="mt-4">Location-level performance</h3>
+
+            ${table(
+                [
+                    "Location",
+                    "Bins seen",
+                    "Scored",
+                    "Mean wrong",
+                    "Mean recoverable wrong",
+                    "Share of observed loss"
+                ],
+                group.map(s=>[
+                    safe(s.name),
+                    `${s.observed}/${s.registered}`,
+                    num(s.n),
+                    pct(s.meanWrong),
+                    pct(s.meanRecoverableWrong),
+                    pct(s.shareOfObservedLoss)
+                ]),
+                {numericColumns:[1,2,3,4,5],compact:true}
+            )}
+
+            ${note(
+                "Mean recoverable wrong describes sorting severity "+
+                "within a location. Share of observed loss describes "+
+                "its contribution to the complete scored sample. "+
+                "The two measures answer different questions."
+            )}
+        `,
+        "Identify locations where recoverable materials are repeatedly "+
+        "observed in unsuitable bin streams."
+    );
+});
+
+
+/* =========================================================
+   11. MATERIAL COMPOSITION
+   ========================================================= */
+
+const COMPOSITION_SEGMENTS = CODE_STATS
+    .filter(s=>s.observedShare>0)
+    .map(s=>({
+        label:s.name,
+        value:s.observedShare,
+        colour:s.colour
+    }));
+
+addPage(
+    "04 | Material intelligence",
+    "Observed material profile",
+    `
+        ${figure(
+            "Composition by designated material destination",
+            "Material library classification across all scored inspections.",
+            stackedComposition(COMPOSITION_SEGMENTS),
+            "Unclassified materials remain separate. "+
+            "No destination is assigned to them.",
+            legend(COMPOSITION_SEGMENTS)
+        )}
+
+        ${figure(
+            "Most prominent materials",
+            "Top observed material types ranked by their mean apparent-volume share.",
+            horizontalBars(
+                rank(OBSERVED_MATERIALS,"observedShare")
+                    .slice(0,12)
+                    .map(m=>({
+                        label:m.name,
+                        value:m.observedShare,
+                        colour:CODE_COLOUR[m.code]||C.grey
+                    })),
+                {
+                    left:285,
+                    labelLength:49,
+                    labelSize:10,
+                    rowHeight:25
+                }
+            ),
+            "The denominator includes all scored inspections, "+
+            "including inspections where the material was not observed."
+        )}
+
+        <h3 class="mt-4">Material destination summary</h3>
+
+        ${table(
+            [
+                "Library destination",
+                "Observed share",
+                "Out-of-place contribution"
+            ],
+            CODE_STATS.map(s=>[
+                `<span class="legend-item">
+                    <span class="legend-dot"
+                          style="background:${s.colour}"></span>
+                    ${safe(s.name)}
+                </span>`,
+                pct(s.observedShare),
+                pct(s.wrongContribution)
+            ]),
+            {numericColumns:[1,2],compact:true}
+        )}
+
+        ${note(
+            "Material destination codes describe the configured "+
+            "material library. The inspection-level belongs flag "+
+            "determines whether each observed item is out of place."
+        )}
+    `,
+    "The material profile shows what is visible in the inspected bins, "+
+    "independent of the bin stream in which it appears."
+);
+
+
+/* =========================================================
+   12. RECOVERY OPPORTUNITY
+   ========================================================= */
+
+addPage(
+    "05 | Recovery opportunity",
+    "Misplaced recoverable materials",
+    `
+        <div class="grid-3">
+            ${kpi(
+                "Correct recovery placement",
+                pct(RECOVERY_OBSERVED),
+                "Identified recoverable materials",
+                C.deep
+            )}
+
+            ${kpi(
+                "Misplaced recoverable share",
+                pct(RECOVERY_MISPLACED),
+                "Identified materials in the wrong stream",
+                C.amber
+            )}
+
+            ${kpi(
+                "Identified recovery potential",
+                pct(RECOVERY_IDENTIFIED_POTENTIAL),
+                "Correct placement plus misplaced recoverables",
+                C.deep
+            )}
+        </div>
+
+        ${figure(
+            "Recovery placement breakdown",
+            "Observed shares across all scored inspections.",
+            stackedComposition(recoverySegments),
+            "The identified recovery potential is a theoretical "+
+            "sorting opportunity, not an achieved recovery rate.",
+            legend(recoverySegments)
+        )}
+
+        <div class="grid-2 mt-4">
+            <div class="soft-card">
+                <div class="kpi-label">
+                    Misplaced recyclable materials
+                </div>
+                <div class="kpi-value green">
+                    ${pct(OVERALL.meanRecyclableWrong)}
+                </div>
+                <div class="kpi-detail">
+                    Materials assigned to mixed recyclables,
+                    paper & card or glass.
+                </div>
+            </div>
+
+            <div class="soft-card">
+                <div class="kpi-label">
+                    Misplaced compostable materials
+                </div>
+                <div class="kpi-value amber">
+                    ${pct(OVERALL.meanCompostableWrong)}
+                </div>
+                <div class="kpi-detail">
+                    Materials assigned to the organic or
+                    composting destination.
+                </div>
+            </div>
+        </div>
+
+        ${figure(
+            "Leading recoverable materials found out of place",
+            "Contribution to the full dataset, expressed in percentage points.",
+            horizontalBars(
+                RECOVERY_MATERIALS.slice(0,10).map(m=>({
+                    label:m.name,
+                    value:m.lossContribution,
+                    colour:m.code==="OF"?C.amber:C.deep
+                })),
+                {
+                    left:285,
+                    labelLength:49,
+                    rowHeight:25
+                }
+            ),
+            "Ranked by combined misplaced apparent-volume shares.",
+            legend([
+                {label:"Recyclable materials",colour:C.deep},
+                {label:"Compostable materials",colour:C.amber}
+            ])
+        )}
+
+        <h3 class="mt-4">Recovery opportunity by current bin stream</h3>
+
+        ${table(
+            [
+                "Current stream",
+                "Scored",
+                "Mean misplaced recovery share",
+                "Share of observed loss"
+            ],
+            rank(SAMPLED_STREAMS,"recoverableWrongTotal").map(s=>[
+                safe(s.name),
+                num(s.n),
+                pct(s.meanRecoverableWrong),
+                pct(s.shareOfObservedLoss)
+            ]),
+            {numericColumns:[1,2,3],compact:true}
+        )}
+
+        ${note(
+            "E-waste and hazardous materials require specialist "+
+            "handling and are not included in the recycling and "+
+            "composting opportunity metric. Unclassified materials "+
+            "are also excluded."
+        )}
+    `,
+    "Recoverable misplacement includes identified recyclable and "+
+    "compostable materials flagged as out of place, regardless of "+
+    "the current bin stream."
+);
+
+
+/* =========================================================
+   13. MATERIAL SORTING BEHAVIOUR
+   ========================================================= */
+
+const TOP_MISPLACED = WRONG_MATERIALS.slice(0,12);
+
+addPage(
+    "06 | Material sorting behaviour",
+    "What is being placed incorrectly?",
+    `
+        ${figure(
+            "Materials contributing most to incorrect sorting",
+            "Mean out-of-place apparent-volume contribution across all scored inspections.",
+            horizontalBars(
+                TOP_MISPLACED.map(m=>({
+                    label:m.name,
+                    value:m.wrongContribution,
+                    colour:m.recoverable
+                        ? (m.code==="OF"?C.amber:C.deep)
+                        : C.grey
+                })),
+                {
+                    left:285,
+                    labelLength:49,
+                    rowHeight:25
+                }
+            ),
+            "This ranking includes recoverable and non-recoverable "+
+            "materials, unlike the recovery-only ranking.",
+            legend([
+                {label:"Recyclable material",colour:C.deep},
+                {label:"Compostable material",colour:C.amber},
+                {label:"Other material",colour:C.grey}
+            ])
+        )}
+
+        <h3 class="mt-4">Item-specific sorting behaviour</h3>
+
+        ${table(
+            [
+                "Material",
+                "Seen in",
+                "Wrong share",
+                "Main wrong location",
+                "Main wrong stream"
+            ],
+            TOP_MISPLACED.map(m=>[
+                safe(m.name),
+                num(m.appearances),
+                pct(m.wrongRate),
+                safe(m.topWrongLocation||"N/A"),
+                safe(
+                    m.topWrongStream
+                        ? displayStream(m.topWrongStream)
+                        :"N/A"
+                )
+            ]),
+            {numericColumns:[1,2],compact:true}
+        )}
+
+        ${TOP_WRONG_MATERIAL ? note(
+            `${TOP_WRONG_MATERIAL.name} contributed the largest `+
+            `out-of-place apparent-volume share to the scored dataset. `+
+            `The wrong share in the table is conditional on the `+
+            `material itself, rather than all observed materials.`
+        ) : ""}
+    `,
+    "This analysis identifies the individual items behind incorrect "+
+    "sorting and links them to the locations and streams in which "+
+    "their incorrect placement is most prominent."
+);
+
+
+/* =========================================================
+   14. STREAM-TO-DESTINATION ROUTING MATRIX
+   ========================================================= */
+
+addPage(
+    "07 | Material routing",
+    "Where misplaced materials belong",
+    `
+        ${figure(
+            "Out-of-place material routing matrix",
+            "Rows represent current bin streams. Columns represent library destinations.",
+            routeMatrix(STREAM_STATS),
+            "Each cell is the mean apparent-volume share of the "+
+            "current stream's inspections that was flagged out of "+
+            "place and assigned to the indicated destination."
+        )}
+
+        <div class="grid-2 mt-4">
+            <div class="card">
+                <h3>General waste recovery opportunity</h3>
+
+                ${(()=>{
+                    const s=STREAM_STATS.find(
+                        x=>x.stream==="General waste"
+                    );
+
+                    return `
+                        <div class="kpi-value green">
+                            ${pct(s.meanRecoverableWrong)}
+                        </div>
+
+                        <p class="small muted mt-2">
+                            Mean recoverable apparent-volume
+                            share in scored general waste inspections.
+                        </p>
+
+                        ${segmentLegend([
+                            {
+                                label:"Recyclables",
+                                value:s.meanRecyclableWrong,
+                                colour:C.deep
+                            },
+                            {
+                                label:"Compostables",
+                                value:s.meanCompostableWrong,
+                                colour:C.amber
+                            }
+                        ].filter(x=>x.value!==null))}
+                    `;
+                })()}
+            </div>
+
+            <div class="card">
+                <h3>Washroom tissue stream</h3>
+
+                ${(()=>{
+                    const s=STREAM_STATS.find(
+                        x=>x.stream==="Washroom tissue"
+                    );
+
+                    return `
+                        <div class="kpi-value">
+                            ${pct(s.meanWrong)}
+                        </div>
+
+                        <p class="small muted mt-2">
+                            Mean out-of-place share in the
+                            hand-tissue stream designated
+                            for composting.
+                        </p>
+
+                        <p class="small">
+                            Scored inspections:
+                            <strong>${num(s.n)}</strong>
+                        </p>
+
+                        ${miniStack(s)}
+
+                        ${bandLegend()}
+                    `;
+                })()}
+            </div>
+        </div>
+
+        <h3 class="mt-5">Routing code definitions</h3>
+
+        ${table(
+            ["Code","Designated destination"],
+            Object.entries(CODE_LABEL)
+                .filter(([code])=>code!=="WT")
+                .map(([code,label])=>[
+                    `<strong>${safe(code)}</strong>`,
+                    safe(label)
+                ]),
+            {compact:true}
+        )}
+
+        ${note(
+            "The OF library code covers compostable materials, "+
+            "including hand tissue. The inspection-level belongs "+
+            "flag distinguishes acceptable placement in washroom "+
+            "tissue bins from incorrect placement elsewhere. "+
+            "The matrix does not assign a destination to "+
+            "unclassified materials."
+        )}
+    `,
+    "The routing matrix supports targeted correction of misplaced "+
+    "materials and highlights which intended destinations are "+
+    "not being used correctly."
+);
+
+
+/* =========================================================
+   15. TEMPORAL ANALYSIS
+   ========================================================= */
+
+addPage(
+    "08 | Temporal analysis",
+    "Inspection trends",
+    `
+        ${figure(
+            "Daily sorting and recovery opportunity",
+            "Observed daily means for the pilot assessment period.",
+            dailyTrend(DAILY_STATS),
+            "Daily sample sizes and stream mixes differ. "+
+            "Connected observations do not establish a sustained "+
+            "improvement or deterioration.",
+            legend([
+                {label:"Correctly placed",colour:C.deep},
+                {label:"Out of place",colour:C.red},
+                {label:"Misplaced recoverables",colour:C.amber}
+            ])
+        )}
+
+        <h3 class="mt-4">Daily performance summary</h3>
+
+        ${table(
+            [
+                "Date",
+                "Scored",
+                "Correctly placed",
+                "Out of place",
+                "Recoverable wrong",
+                "Red share"
+            ],
+            DAILY_STATS.map(s=>[
+                safe(s.name),
+                num(s.n),
+                pct(s.meanCorrect),
+                pct(s.meanWrong),
+                pct(s.meanRecoverableWrong),
+                pct(s.redShare)
+            ]),
+            {numericColumns:[1,2,3,4,5],compact:true}
+        )}
+
+        ${figure(
+            "Inspection activity by hour",
+            "Scored capture times grouped by hour in Dubai local time.",
+            hourlyChart(HOUR_STATS),
+            "This chart represents inspection activity, not "+
+            "the quantity or timing of waste generation."
+        )}
+
+        <div class="grid-2 mt-4">
+            ${(()=>{
+                const highest=rank(DAILY_STATS,"meanWrong")[0];
+                const lowest=[...DAILY_STATS]
+                    .sort((a,b)=>a.meanWrong-b.meanWrong)[0];
+
+                return `
+                    ${kpi(
+                        "Highest observed daily wrong share",
+                        pct(highest.meanWrong),
+                        `${highest.name} | ${highest.n} inspections`,
+                        C.red
+                    )}
+
+                    ${kpi(
+                        "Lowest observed daily wrong share",
+                        pct(lowest.meanWrong),
+                        `${lowest.name} | ${lowest.n} inspections`,
+                        C.deep
+                    )}
+                `;
+            })()}
+        </div>
+
+        ${note(
+            "All dates are interpreted as ${CONFIG.month} "+
+            "${CONFIG.year} under the supplied DDHHMM format. "+
+            "A future dataset covering another month or year "+
+            "requires updating the report date configuration."
+        )}
+    `,
+    "Temporal analysis describes the observations captured during "+
+    "the pilot. It does not extrapolate to unobserved days or hours."
+);
+
+
+/* =========================================================
+   16. FILL-LEVEL ANALYSIS
+   ========================================================= */
+
+const KNOWN_FILL = INSPECTIONS.filter(
+    r=>r.fill>=0 && r.fill<=5
+);
+
+const FULL_OR_OVERFLOWING = KNOWN_FILL.filter(
+    r=>r.fill===4 || r.fill===5
+);
+
+const QUARTER_OR_LESS = KNOWN_FILL.filter(
+    r=>r.fill===0 || r.fill===1
+);
+
+addPage(
+    "09 | Operational observations",
+    "Fill levels at bag change",
+    `
+        <div class="grid-3">
+            ${kpi(
+                "Recorded fill levels",
+                pct(percentage(KNOWN_FILL.length,N)),
+                `${KNOWN_FILL.length} of ${N} inspections`
+            )}
+
+            ${kpi(
+                "Quarter full or less",
+                pct(percentage(
+                    QUARTER_OR_LESS.length,
+                    KNOWN_FILL.length
+                )),
+                "Of inspections with known fill level"
+            )}
+
+            ${kpi(
+                "Full or overflowing",
+                pct(percentage(
+                    FULL_OR_OVERFLOWING.length,
+                    KNOWN_FILL.length
+                )),
+                "Of inspections with known fill level"
+            )}
+        </div>
+
+        ${figure(
+            "Recorded fill-level distribution",
+            "Percentage of scored inspections in each recorded fill category.",
+            horizontalBars(
+                FILL_STATS.map(s=>({
+                    label:s.name,
+                    value:s.frequency,
+                    colour:s.fill===-1?C.grey:C.deep
+                })),
+                {left:170,max:100,rowHeight:25}
+            ),
+            "The denominator includes inspections with missing "+
+            "fill levels."
+        )}
+
+        ${figure(
+            "Sorting performance by recorded fill level",
+            "Mean apparent-volume misplacement within each fill category.",
+            horizontalBars(
+                FILL_STATS.filter(s=>s.n>0).map(s=>({
+                    label:`${s.name} (n=${s.n})`,
+                    wrong:s.meanWrong,
+                    recoverable:s.meanRecoverableWrong
+                })),
+                {
+                    left:195,
+                    max:100,
+                    rowHeight:34,
+                    series:[
+                        {key:"wrong",colour:C.red},
+                        {key:"recoverable",colour:C.amber}
+                    ]
+                }
+            ),
+            "Differences may reflect stream mix and sampling "+
+            "patterns. No causal relationship is inferred.",
+            legend([
+                {label:"Out of place",colour:C.red},
+                {label:"Misplaced recoverables",colour:C.amber}
+            ])
+        )}
+
+        ${table(
+            ["Fill level","Scored","Share","Mean wrong"],
+            FILL_STATS.map(s=>[
+                safe(s.name),
+                num(s.n),
+                pct(s.frequency),
+                pct(s.meanWrong)
+            ]),
+            {numericColumns:[1,2,3],compact:true}
+        )}
+
+        ${note(
+            `${QA.emptyWithMaterials} inspections were recorded `+
+            "as empty despite containing identified visible materials. "+
+            "These records remain in the sorting analysis, but the "+
+            "recorded fill level should be checked before operational "+
+            "decisions are made about bag-change practices.",
+            true
+        )}
+    `,
+    "Fill-level observations provide operational context for the "+
+    "bag-change inspection process."
+);
+
+
+/* =========================================================
+   17. CONSULTANT REVIEW PRIORITIES
+   ========================================================= */
+
+const GENERAL_STATS = STREAM_STATS.find(
+    s=>s.stream==="General waste"
+);
+
+const RECOVERY_STREAM_RANK = rank(
+    STREAM_STATS.filter(s=>
+        s.n>0 && RECOVERY_STREAMS.has(s.stream)
+    ),
+    "meanWrong"
+);
+
+const MOST_CONTAMINATED_RECOVERY =
+    RECOVERY_STREAM_RANK[0];
+
+const EWASTE_STATS = STREAM_STATS.find(
+    s=>s.stream==="E-waste"
+);
+
+addPage(
+    "10 | Consultant review",
+    "Priorities for pilot follow-up",
+    `
+        <h3>Material and location priorities</h3>
+
+        ${RECOVERY_MATERIALS.slice(0,4).map((m,i)=>`
+            <div class="finding">
+                <div class="finding-title">
+                    ${i+1}. ${safe(m.name)}
+                </div>
+
+                <p>
+                    This material contributes
+                    <strong>${pct(m.shareOfObservedLoss)}</strong>
+                    of identified recoverable misplacement.
+                    ${m.topWrongLocation
+                        ? `The leading observed location is
+                           ${safe(m.topWrongLocation)}.`
+                        : ""}
+                    ${m.topWrongStream
+                        ? `The leading incorrect stream is
+                           ${safe(displayStream(m.topWrongStream))}.`
+                        : ""}
+                    Review the corresponding photo evidence,
+                    bin configuration and disposal instructions.
+                </p>
+            </div>
+        `).join("")}
+
+        <h3 class="mt-5">Stream-specific review</h3>
+
+        ${GENERAL_STATS.n ? finding(
+            "Recoverables entering general waste",
+            `General waste inspections contained an average `+
+            `recoverable misplacement share of `+
+            `${pct(GENERAL_STATS.meanRecoverableWrong)}. `+
+            `Review whether the intended recovery streams `+
+            `are accessible at the affected locations.`
+        ) : ""}
+
+        ${MOST_CONTAMINATED_RECOVERY ? finding(
+            "Recovery stream contamination",
+            `${MOST_CONTAMINATED_RECOVERY.name} recorded a mean `+
+            `out-of-place share of `+
+            `${pct(MOST_CONTAMINATED_RECOVERY.meanWrong)} across `+
+            `${MOST_CONTAMINATED_RECOVERY.n} scored inspections. `+
+            `Review its incorrect material profile and verify `+
+            `the observations using the retained photographs.`
+        ) : ""}
+
+        ${EWASTE_STATS.n ? finding(
+            "Dedicated e-waste bin usage",
+            `E-waste bins recorded ${pct(EWASTE_STATS.meanWrong)} `+
+            `mean out-of-place share across ${EWASTE_STATS.n} `+
+            `scored inspections. Review whether the bins are `+
+            `being used for their intended purpose.`
+        ) : ""}
+
+        <h3 class="mt-5">Pilot assurance priorities</h3>
+
+        ${finding(
+            "Capture coverage",
+            `${UNOBSERVED_BINS.length} of ${BINS.length} registered `+
+            `bins have no scored inspection. Confirm their capture `+
+            `status before drawing conclusions about the entire floor.`
+        )}
+
+        ${finding(
+            "Classification assurance",
+            `Unclassified materials represent `+
+            `${pct(OVERALL.meanUnknown)} of the mean observed `+
+            `apparent volume. Review the AI descriptions before `+
+            `adding new material categories or destinations.`
+        )}
+
+        ${finding(
+            "Fill-level consistency",
+            `Review the ${QA.emptyWithMaterials} empty-level `+
+            `records containing visible materials and the `+
+            `${QA.missingFill} records without a recorded fill level.`
+        )}
+
+        ${note(
+            "These are consultant review priorities derived from "+
+            "the observed pilot data. They are not verified root "+
+            "causes, confirmed corrective measures or predictions "+
+            "of future diversion performance."
+        )}
+    `,
+    "Use the material, location and bin-level findings to guide "+
+    "the next stage of verification and intervention."
+);
+
+
+/* =========================================================
+   18. BIN-LEVEL REGISTER
+   ========================================================= */
+
+const RANKED_BINS = [
+    ...rank(BIN_STATS.filter(b=>b.n>0),"meanWrong"),
+    ...BIN_STATS.filter(b=>b.n===0)
+];
+
+const BIN_PAGES = chunks(RANKED_BINS,14);
+
+BIN_PAGES.forEach((group,pageIndex)=>{
+    addPage(
+        "Appendix A | Bin register",
+        `Individual bin performance (${pageIndex+1}/${BIN_PAGES.length})`,
+        `
+            ${table(
+                [
+                    "Bin ID / location",
+                    "Stream",
+                    "Scored",
+                    "Mean wrong",
+                    "Mean band",
+                    "Recovery wrong",
+                    "Rating mix"
+                ],
+                group.map(b=>[
+                    `
+                        <strong>${safe(b.id)}</strong>
+                        <div class="small muted">
+                            ${safe(b.location)}
+                        </div>
+                    `,
+                    safe(displayStream(b.stream)),
+                    num(b.n),
+                    pct(b.meanWrong),
+                    bandBadge(b.meanBand),
+                    pct(b.meanRecoverableWrong),
+                    miniStack(b)
+                ]),
+                {numericColumns:[2,3,5],compact:true}
+            )}
+
+            ${bandLegend()}
+
+            ${note(
+                "Bins are ranked by mean out-of-place share. "+
+                "The mean band applies the relevant stream "+
+                "threshold to that mean. Rating mix represents "+
+                "the distribution of individual inspection ratings."
+            )}
+
+            ${pageIndex===BIN_PAGES.length-1 ? `
+                <h3 class="mt-5">
+                    Bins without scored inspections
+                </h3>
+
+                ${UNOBSERVED_BINS.length
+                    ? table(
+                        ["Bin ID","Location","Stream"],
+                        UNOBSERVED_BINS.map(b=>[
+                            safe(b.id),
+                            safe(b.location),
+                            safe(displayStream(b.stream))
+                        ]),
+                        {compact:true}
+                    )
+                    : `<div class="empty-state">
+                        All registered bins have scored inspections.
+                       </div>`
+                }
+
+                ${note(
+                    "No score is assigned to unobserved bins. "+
+                    "An absence of scored data does not establish "+
+                    "whether a bin is unused, compliant or contaminated."
+                )}
+            ` : ""}
+        `,
+        "Complete register of bins in DATA, including those "+
+        "without scored inspections."
+    );
+});
+
+
+/* =========================================================
+   19. PHOTO EVIDENCE
+   ========================================================= */
+
+function evidenceCard(record,selectionReason) {
+    const topWrongMaterials = record.materials
+        .filter(m=>!m.belongs)
+        .sort((a,b)=>b.share-a.share)
+        .slice(0,4);
+
+    const wrongMaterialText = topWrongMaterials.length
+        ? topWrongMaterials.map(m=>
+            `${safe(m.name)} <strong>${pct(m.share,0)}</strong>`
+          ).join(" &nbsp;|&nbsp; ")
+        :"No out-of-place material was recorded.";
+
+    return `
+        <div class="evidence-card">
+            <div class="evidence-head">
+                <div>
+                    <div class="status-label">
+                        ${safe(selectionReason)}
+                    </div>
+
+                    <div class="evidence-title mt-2">
+                        ${safe(record.bin.location)}
+                    </div>
+
+                    <div class="small bold">
+                        ${safe(displayStream(record.bin.stream))}
+                    </div>
+
+                    <div class="evidence-meta">
+                        ${safe(record.bin.id)} |
+                        ${safe(readableTime(record.time))} |
+                        Fill: ${safe(FILL_LABELS[record.fill]||"Unknown")}
+                    </div>
+
+                    <div class="evidence-meta">
+                        Inspection index: ${record.index}
+                    </div>
+                </div>
+
+                <div class="evidence-score">
+                    <strong style="color:${BAND_COLOURS[record.band]}">
+                        ${pct(record.wrong,0)}
+                    </strong>
+
+                    <div class="small muted">Out of place</div>
+
+                    ${bandBadge(record.band)}
+                </div>
+            </div>
+
+            <div class="photo-grid">
+                <div>
+                    <div class="photo-slot"
+                         data-inspection="${record.index}"
+                         data-view="top"></div>
+
+                    <div class="photo-label">
+                        A. Top view inside bin
+                    </div>
+                </div>
+
+                <div>
+                    <div class="photo-slot"
+                         data-inspection="${record.index}"
+                         data-view="side"></div>
+
+                    <div class="photo-label">
+                        B. Side view of removed bag
+                    </div>
+                </div>
+            </div>
+
+            <div class="evidence-materials">
+                <strong>Leading out-of-place materials:</strong><br>
+                ${wrongMaterialText}
+
+                <div class="mt-2">
+                    <strong>Misplaced recoverable share:</strong>
+                    ${pct(record.recoverableWrong)}
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+const EVIDENCE = [];
+const EVIDENCE_IDS = new Set();
+
+function addEvidence(record,reason) {
+    if (!record || EVIDENCE_IDS.has(record.index)) return;
+
+    EVIDENCE_IDS.add(record.index);
+    EVIDENCE.push({record,reason});
+}
+
+addEvidence(
+    [...INSPECTIONS.filter(
+        r=>r.bin.stream==="General waste"
+    )].sort((a,b)=>
+        b.recoverableWrong-a.recoverableWrong ||
+        b.wrong-a.wrong
+    )[0],
+    "General waste recovery opportunity"
+);
+
+for (const stream of STREAMS) {
+    if (stream==="General waste") continue;
+
+    const records=INSPECTIONS.filter(r=>r.bin.stream===stream);
+
+    addEvidence(
+        [...records].sort((a,b)=>
+            b.wrong-a.wrong ||
+            b.recoverableWrong-a.recoverableWrong ||
+            a.index-b.index
+        )[0],
+        `Highest observed wrong share: ${displayStream(stream)}`
+    );
+}
+
+addEvidence(
+    [...INSPECTIONS.filter(r=>
+        RECOVERY_STREAMS.has(r.bin.stream) && r.wrong===0
+    )].sort((a,b)=>
+        b.correctlyPlacedRecovery-a.correctlyPlacedRecovery ||
+        b.fill-a.fill
+    )[0],
+    "Correct sorting reference"
+);
+
+const EVIDENCE_PAGES = chunks(EVIDENCE,2);
+
+EVIDENCE_PAGES.forEach((group,pageIndex)=>{
+    addPage(
+        "Appendix B | Inspection evidence",
+        `Selected inspection records (${pageIndex+1}/${EVIDENCE_PAGES.length})`,
+        `
+            ${group.map(e=>
+                evidenceCard(e.record,e.reason)
+            ).join("")}
+
+            ${note(
+                "Photographs are the two inspection photos taken at "+
+                "the bag change: top view inside the bin and side "+
+                "view of the removed bag. Material labels and "+
+                "percentages are AI-scored observations awaiting "+
+                "visual verification."
+            )}
+        `,
+        "Selected records illustrate stream-specific sorting "+
+        "issues and correctly sorted reference observations. "+
+        "These examples are deliberately selected, not random."
+    );
+});
+
+
+/* =========================================================
+   20. COMPLETE MATERIAL REGISTER
+   ========================================================= */
+
+const MATERIAL_REGISTER = rank(
+    MATERIAL_STATS,
+    "observedShare"
+);
+
+const MATERIAL_PAGES = chunks(MATERIAL_REGISTER,17);
+
+MATERIAL_PAGES.forEach((group,pageIndex)=>{
+    addPage(
+        "Appendix C | Material register",
+        `Material-level results (${pageIndex+1}/${MATERIAL_PAGES.length})`,
+        `
+            ${table(
+                [
+                    "Material",
+                    "Code",
+                    "Seen in",
+                    "Observed share",
+                    "Wrong share",
+                    "Wrong contribution",
+                    "Recovery contribution"
+                ],
+                group.map(m=>[
+                    safe(m.name),
+                    safe(m.code),
+                    num(m.appearances),
+                    pct(m.observedShare),
+                    pct(m.wrongRate),
+                    pct(m.wrongContribution),
+                    m.recoverable
+                        ? pct(m.lossContribution)
+                        :"N/A"
+                ]),
+                {
+                    numericColumns:[2,3,4,5,6],
+                    compact:true
+                }
+            )}
+
+            ${note(
+                "Observed share is the mean apparent-volume "+
+                "share across all scored inspections. Wrong "+
+                "share is the percentage of the material's "+
+                "combined observed share that is out of place. "+
+                "Wrong contribution is its mean out-of-place "+
+                "share across the complete dataset."
+            )}
+
+            ${note(
+                "Recovery contribution is reported only for "+
+                "materials assigned to recycling or composting "+
+                "destinations. UN denotes an unclassified "+
+                "material with no confirmed library destination."
+            )}
+        `,
+        "Full material library and observed classification results, "+
+        "ranked by apparent-volume contribution."
+    );
+});
+
+
+/* =========================================================
+   21. METHODOLOGY AND LIMITATIONS
+   ========================================================= */
+
+addPage(
+    "Appendix D | Methodology",
+    "Definitions and assessment limitations",
+    `
+        <h3>Analytical definitions</h3>
+
+        ${definition(
+            "Scored inspection",
+            "One record in DATA.inspections, associated with "+
+            "a registered bin, capture time and AI material assessment."
+        )}
+
+        ${definition(
+            "Apparent-volume share",
+            "The percentage share assigned to an identified "+
+            "material in a scored inspection. It describes "+
+            "visible material proportions."
+        )}
+
+        ${definition(
+            "Out-of-place share",
+            "The reported percentage of apparent volume "+
+            "flagged as not belonging in the inspected bin."
+        )}
+
+        ${definition(
+            "Sorting score",
+            "100% minus the reported out-of-place share. "+
+            "The result includes correct placement in general "+
+            "waste as well as recovery streams."
+        )}
+
+        ${definition(
+            "Mean apparent-volume share",
+            "Arithmetic mean of the relevant inspection-level "+
+            "percentage. Each scored inspection contributes equally."
+        )}
+
+        ${definition(
+            "Correct recovery placement",
+            "Identified recyclable or compostable material "+
+            "flagged as correctly placed in a designated "+
+            "recovery stream, including washroom tissue."
+        )}
+
+        ${definition(
+            "Misplaced recoverables",
+            "Materials assigned to MR, PC, OF or GL that "+
+            "are flagged as out of place in their current bin."
+        )}
+
+        ${definition(
+            "Identified recovery potential",
+            "Correct recovery placement plus misplaced "+
+            "recoverable material, expressed as a share "+
+            "of the complete scored sample."
+        )}
+
+        ${definition(
+            "Observed loss contribution",
+            "The combined misplaced recoverable share of "+
+            "a material, bin, stream or location divided "+
+            "by the total combined misplaced recoverable "+
+            "share in all scored inspections."
+        )}
+
+        <h3 class="mt-5">Stream-specific rating thresholds</h3>
+
+        ${table(
+            [
+                "Rating",
+                "General waste",
+                "All other streams"
+            ],
+            [
+                [
+                    bandBadge(0),
+                    "0% to 10%",
+                    "0% to 5%"
+                ],
+                [
+                    bandBadge(1),
+                    "Above 10% to 25%",
+                    "Above 5% to 10%"
+                ],
+                [
+                    bandBadge(2),
+                    "Above 25% to 50%",
+                    "Above 10% to 20%"
+                ],
+                [
+                    bandBadge(3),
+                    "Above 50%",
+                    "Above 20%"
+                ]
+            ],
+            {compact:true}
+        )}
+
+        ${note(
+            "Rating thresholds are applied inclusively at "+
+            "their upper boundaries. Individual inspections "+
+            "are rated before calculating rating distributions."
+        )}
+    `,
+    "Metric definitions used consistently throughout this report."
+);
+
+addPage(
+    "Appendix D | Methodology",
+    "Interpretation and limitations",
+    `
+        <h3>Assessment boundaries</h3>
+
+        ${finding(
+            "Observed sample only",
+            "Results describe scored inspections within the "+
+            "supplied assessment period. They do not establish "+
+            "the complete material generation profile of the "+
+            "building or other floors."
+        )}
+
+        ${finding(
+            "Unequal inspection frequency",
+            "Bins, locations, streams and days have different "+
+            "numbers of observations. Frequently inspected bins "+
+            "have a larger influence on full-sample metrics."
+        )}
+
+        ${finding(
+            "Photo-based classification",
+            "Material identification and apparent-volume "+
+            "shares originate from AI-scored photographs. "+
+            "Hidden contents and materials outside the field "+
+            "of view cannot be independently assessed."
+        )}
+
+        ${finding(
+            "No verified downstream outcome",
+            "Correct placement and identified recovery potential "+
+            "are indicators of sorting performance. Actual "+
+            "recycling, composting and landfill diversion "+
+            "cannot be established from these records."
+        )}
+
+        ${finding(
+            "Material library constraints",
+            "Materials without a library destination remain "+
+            "unclassified. Their recovery suitability is not "+
+            "assumed or inferred from their descriptions."
+        )}
+
+        ${finding(
+            "Fill-level limitations",
+            "Recorded fill levels are retained as operational "+
+            "observations. They are not used to scale or modify "+
+            "the apparent-volume percentages."
+        )}
+
+        ${finding(
+            "Pending and failed records",
+            "Inspections outside the scored DATA object are "+
+            "not represented in the analytical results. "+
+            "Their material composition and sorting performance "+
+            "cannot be inferred."
+        )}
+
+        ${finding(
+            "Evidence verification",
+            "The original photographs must be inserted into "+
+            "the designated evidence slots before the consultant "+
+            "can independently verify the illustrated examples."
+        )}
+
+        ${finding(
+            "Displayed precision",
+            "Percentages are calculated using the supplied "+
+            "values and displayed to one decimal place unless "+
+            "otherwise indicated. Displayed totals can differ "+
+            "slightly because of rounding."
+        )}
+
+        <div class="soft-card mt-5">
+            <h3>Report data source</h3>
+
+            <p class="small">
+                WASTEK Vision scored pilot inspection dataset.
+            </p>
+
+            <p class="small">
+                Client: <strong>${safe(CONFIG.client)}</strong><br>
+                Site: <strong>${safe(CONFIG.site)}</strong><br>
+                Floor: <strong>${safe(CONFIG.floor)}</strong><br>
+                Assessment period: <strong>${safe(PERIOD)}</strong><br>
+                Scored inspections: <strong>${num(N)}</strong><br>
+                Registered bins: <strong>${num(BINS.length)}</strong><br>
+                Report status: <strong>${safe(CONFIG.status)}</strong>
+            </p>
+        </div>
+    `,
+    "These limitations should accompany any internal or client-facing "+
+    "interpretation of the pilot results."
+);
+
+
+/* =========================================================
+   22. PAGE ASSEMBLY
+   ========================================================= */
+
+function renderHeader(page) {
+    return `
+        <header class="page-header">
+            <div class="brand-main">
+                <img src="LOGO_WASTEK" alt="WASTEK">
+                <div class="brand-tagline">
+                    Vision | Waste Data Intelligence
+                </div>
+            </div>
+
+            <div class="header-right">
+                <strong>${safe(CONFIG.client)} | ${safe(CONFIG.floor)}</strong>
+                ${safe(CONFIG.site)}<br>
+                ${safe(page.section)}
+            </div>
+        </header>
+    `;
+}
+
+function renderFooter(index,totalPages) {
+    return `
+        <footer class="page-footer">
+            <div class="footer-brand">
+                <span>Powered by</span>
+                <img src="LOGO_FARNEK" alt="Farnek">
+            </div>
+
+            <div class="footer-centre">
+                WASTEK Vision | Confidential<br>
+                ${safe(PERIOD)}
+            </div>
+
+            <div class="footer-right">
+                Internal pilot report<br>
+                Page ${index+1} of ${totalPages}
+            </div>
+        </footer>
+    `;
+}
+
+function renderReport() {
+    const totalPages = PAGES.length;
+
+    document.getElementById("report").innerHTML =
+        PAGES.map((page,index)=>`
+            <article class="page"
+                     id="page-${index+1}"
+                     data-page="${index+1}">
+
+                ${renderHeader(page)}
+
+                <div class="page-content">
+                    ${page.content}
+                </div>
+
+                ${renderFooter(index,totalPages)}
+            </article>
+        `).join("");
+}
+
+renderReport();
+
+
+/* =========================================================
+   23. PRINT LAYOUT VALIDATION
+
+   Reports pages that exceed the printable content area.
+   This check is useful when a newer dataset introduces
+   additional locations or longer material names.
+
+   Browser printing:
+   Paper size: A4
+   Orientation: Portrait
+   Scale: 100%
+   Margins: None
+   Background graphics: Enabled
+   Browser headers and footers: Disabled
+   ========================================================= */
+
+function checkPageLayout() {
+    const overflow = [];
+
+    document.querySelectorAll(".page").forEach(page=>{
+        const content=page.querySelector(".page-content");
+
+        if (
+            content &&
+            content.scrollHeight>content.clientHeight+2
+        ) {
+            overflow.push({
+                page:Number(page.dataset.page),
+                overflowPixels:
+                    content.scrollHeight-content.clientHeight
+            });
+        }
+    });
+
+    if (overflow.length) {
+        console.warn(
+            "Some report pages exceed the available A4 content area. "+
+            "Review these pages before exporting:",
+            overflow
+        );
+    } else {
+        console.info(
+            "WASTEK Vision report layout check passed."
+        );
+    }
+
+    return overflow;
+}
+
+window.addEventListener("load",checkPageLayout);
+window.addEventListener("beforeprint",checkPageLayout);
+
+
+/* =========================================================
+   24. OPTIONAL PHOTO INSERTION
+
+   Call insertInspectionPhoto(index, view, imageSource)
+   to populate all matching photo slots.
+
+   imageSource can be a local image path or a base64
+   data URI. Using data URIs keeps the completed report
+   self-contained.
+   ========================================================= */
+
+function insertInspectionPhoto(index,view,imageSource) {
+    if (!Number.isInteger(index) || index<0 || index>=N) {
+        throw new Error("Invalid inspection index.");
+    }
+
+    if (!["top","side"].includes(view)) {
+        throw new Error("Photo view must be top or side.");
+    }
+
+    document.querySelectorAll(
+        `.photo-slot[data-inspection="${index}"]`+
+        `[data-view="${view}"]`
+    ).forEach(slot=>{
+        const img=document.createElement("img");
+
+        img.src=imageSource;
+        img.alt=`Inspection ${index}, ${view} view`;
+
+        slot.replaceChildren(img);
+    });
+}
+</script>
+
+
+<script>
+/* Pagination pass (added after ChatGPT's file): when a page holds more than fits on A4, the blocks that do not fit
+   move to a continuation page with the same header and footer, and the page numbers are rewritten. */
+(function paginate(){
+    var guard=0;
+    function split(page){
+        var c=page.querySelector('.page-content'); if(!c || guard++>80) return;
+        c.style.overflow='hidden';
+        var have=c.clientHeight, top=c.getBoundingClientRect().top, kids=[].slice.call(c.children), cut=-1;
+        for(var i=0;i<kids.length;i++){
+            var r=kids[i].getBoundingClientRect();
+            if(r.bottom-top>have+1){ cut=i; break; }
+        }
+        if(cut<0) return;
+        /* keep a heading with the block that follows it */
+        while(cut>0 && /^H[1-6]$/.test(kids[cut-1].tagName)) cut--;
+        var lead=0; while(lead<kids.length && (/^H[12]$/.test(kids[lead].tagName) || /eyebrow|section-intro/.test(kids[lead].className))) lead++;
+        if(cut<=lead){
+            /* one block is taller than the page: scale that block to fit, then carry on after it */
+            var k=kids[cut<lead?lead:cut]; if(!k) return;
+            var room=have-(k.getBoundingClientRect().top-top), h=k.getBoundingClientRect().height;
+            if(h>room+1){ var z=Math.max(0.55,room/h); k.style.transformOrigin='top center'; k.style.transform='scale('+z+')'; k.style.marginBottom=(-(h*(1-z)))+'px'; }
+            cut=kids.indexOf(k)+1; if(cut>=kids.length) return;
+            var rr=kids[cut].getBoundingClientRect(); if(rr.bottom-top<=have+1){ return split(page); }
+        }
+        var np=page.cloneNode(true), nc=np.querySelector('.page-content'); np.removeAttribute('id'); nc.innerHTML='';
+        var eb=c.querySelector('.eyebrow'), h2=c.querySelector('h2');
+        if(eb) nc.appendChild(eb.cloneNode(true));
+        if(h2){ var hh=h2.cloneNode(true); hh.textContent=h2.textContent.replace(/\s*\(continued\)$/,'')+' (continued)'; nc.appendChild(hh); }
+        for(var j=cut;j<kids.length;j++) nc.appendChild(kids[j]);
+        page.parentNode.insertBefore(np,page.nextSibling);
+        split(np);
+    }
+    [].slice.call(document.querySelectorAll('.page')).forEach(split);
+    var pages=document.querySelectorAll('.page');
+    pages.forEach(function(p,i){ p.setAttribute('data-page',i+1); var f=p.querySelector('.footer-right'); if(f) f.innerHTML=f.innerHTML.replace(/Page\s+\d+\s+of\s+\d+/,'Page '+(i+1)+' of '+pages.length); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>WASTEK Vision report</title>
+<style>
+  body { font-family: Arial, sans-serif; background:#EEF1EF; color:#1A1A1A; margin:0; display:flex; min-height:100vh; align-items:center; justify-content:center; }
+  .box { background:#fff; border:1px solid #E5E5E5; border-radius:10px; padding:26px 30px; max-width:440px; text-align:center; }
+  .box b { display:block; font-size:17px; margin-bottom:8px; } .box a { color:#067A48; }
+</style>
+</head>
+<body>
+<div class="box" id="msg"><b>Preparing the report</b>Loading the inspections and photos.</div>
+<script>
+/* Report loader. The report itself is report-template.html (layout and analysis written by ChatGPT on 17 Dec 2026,
+   plus a pagination pass). This page loads the inspections of one site and one calendar month from the API,
+   puts them into the template in the compact format the template expects, then inserts the inspection photos.
+   Admin login only. Address: report.html?site=<site>&m=YYYY-MM (the month is the latest one with data when left out). */
+(async function(){
+  const API_URL = 'https://ahmqlrisaxlnybgxfdbx.supabase.co/functions/v1/api';
+  const say = (t, d) => { document.getElementById('msg').innerHTML = '<b>' + t + '</b>' + (d || ''); };
+  const app = '<br><br><a href="./">Open WASTEK Vision</a>';
+  let auth = {}; try { auth = JSON.parse(localStorage.getItem('wv_pin') || '{}'); } catch (e) {}
+  if (!auth.pin) return say('Log in first', 'Open the app, log in as admin, then open the report again.' + app);
+  if (auth.role !== 'admin') return say('Admin only', 'The report is available to the admin login.' + app);
+  const q = new URLSearchParams(location.search);
+  let d;
+  try {
+    const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'dashboard', pin: auth.pin }) }).then(r => r.json());
+    if (!r.ok) throw new Error(r.error || 'Request failed'); d = r.data;
+  } catch (e) { return say('The data could not be loaded', String(e.message || e) + app); }
+
+  const sites = [...new Set((d.bins || []).map(b => b.site))];
+  const site = q.get('site') || (sites.length === 1 ? sites[0] : '');
+  if (!site || sites.indexOf(site) < 0) return say('Choose a site', 'Open the report from the Report page in the app.' + app);
+  const DUBAI = 4 * 3600000;                                  /* the report shows Dubai time (UTC+4) */
+  const local = s => new Date(new Date(s.time).getTime() + DUBAI).toISOString();
+  const bl = d.bins.filter(b => b.site === site && b.active);
+  const bi = id => bl.findIndex(b => b.id === id);
+  const scored = d.submissions.filter(s => s.site === site && s.aiStatus === 'Done' && Array.isArray(s.materials) && s.materials.length && bi(s.binId) >= 0);
+  const months = [...new Set(scored.map(s => local(s).slice(0, 7)))].sort();
+  const m = q.get('m') && months.indexOf(q.get('m')) >= 0 ? q.get('m') : months[months.length - 1];
+  const subs = scored.filter(s => local(s).slice(0, 7) === m).sort((a, b) => a.time < b.time ? -1 : 1);
+  if (!subs.length) return say('No scored inspections', 'There is nothing to report for this site yet.' + app);
+
+  const floors = [...new Set(bl.map(b => b.floor).filter(Boolean))];
+  const FL = ['Empty', 'Quarter', 'Half', 'Three quarters', 'Full', 'Overflowing'];
+  const mats = []; const mi = n => { let i = mats.indexOf(n); if (i < 0) { mats.push(n); i = mats.length - 1; } return i; };
+  const r1 = v => Math.round((Number(v) || 0) * 10) / 10;
+  const rows = subs.map(s => { const t = local(s); return [t.slice(8, 10) + t.slice(11, 13) + t.slice(14, 16), bi(s.binId), FL.indexOf(s.fill), r1(s.contamination), s.materials.flatMap(x => [mi(x.material), r1(x.share_pct), x.belongs ? 1 : 0])]; });
+  const cm = {}; (d.catalogue || []).forEach(c => cm[c.material] = c.stream);
+  const DATA = { bins: bl.map(b => [b.id, floors.length > 1 ? b.floor + ' · ' + b.location : b.location, b.stream]), materials: mats, belongsIn: mats.map(x => cm[x] || ''), inspections: rows };
+  const srow = (d.sites || []).find(x => x.site === site) || {};
+  const client = srow.company || site;
+  const place = [...new Set(bl.map(b => b.building).filter(Boolean))].join(', ') || site;
+  const MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const mo = Number(m.slice(5, 7)) - 1, yr = Number(m.slice(0, 4));
+
+  let tpl;
+  try { tpl = await fetch('report-template.html?v=' + Date.now()).then(r => { if (!r.ok) throw new Error('Template not found'); return r.text(); }); }
+  catch (e) { return say('The report could not be loaded', String(e.message || e) + app); }
+  const js = s => JSON.stringify(String(s)).slice(1, -1);     /* safe inside the template's double-quoted strings */
+  const put = (a, b) => { if (tpl.indexOf(a) < 0) throw new Error('Template changed: ' + a); tpl = tpl.split(a).join(b); };
+  try {
+    put('__DATA__', JSON.stringify(DATA).replace(/</g, '\\u003c'));
+    put('__CLIENT__', js(client)); put('__SITE__', js(place));
+    put('floor: "1st Floor"', 'floor: "' + js(floors.join(', ') || 'All floors') + '"');
+    put('month: "December"', 'month: "' + MN[mo] + '"'); put('shortMonth: "Dec"', 'shortMonth: "' + MN[mo].slice(0, 3) + '"'); put('year: 2026', 'year: ' + yr);
+    put('LOGO_WASTEK', 'img/wastek.png'); put('LOGO_FARNEK', 'img/farnek.png');
+  } catch (e) { return say('The report could not be built', String(e.message || e) + app); }
+  const photos = subs.map(s => [s.photo1Url || '', s.photo2Url || '']);
+  const extra = '<style>.rp-print{position:fixed;right:18px;bottom:18px;z-index:99;background:#067A48;color:#fff;border:0;border-radius:8px;padding:12px 18px;font:600 14px Arial,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}@media print{.rp-print{display:none}}</style>' +
+    '<button class="rp-print" onclick="window.print()">Download PDF</button>' +
+    '<script>(function(){var P=' + JSON.stringify(photos).replace(/</g, '\\u003c') + ';document.querySelectorAll(".photo-slot").forEach(function(s){var i=Number(s.getAttribute("data-inspection")),v=s.getAttribute("data-view"),u=P[i]&&P[i][v==="side"?1:0];if(u){var im=document.createElement("img");im.src=u;im.alt="Inspection photo, "+v+" view";s.replaceChildren(im);}});})();<\/script>';
+  tpl = tpl.replace('</body>', extra + '</body>').replace(/<title>[^<]*<\/title>/, '<title>WASTEK Vision report ' + js(client) + ' ' + MN[mo] + ' ' + yr + '</title>');
+  document.open(); document.write(tpl); document.close();
+})();
+</script>
+</body>
+</html>

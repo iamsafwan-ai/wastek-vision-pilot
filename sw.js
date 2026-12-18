@@ -3,7 +3,7 @@
    images and the manifest are served from cache first. Inspections taken offline are queued by the page
    in IndexedDB and uploaded when a connection returns: by the page while it is open, and by this worker
    in the background (Background Sync, Android Chrome) when the app is closed. */
-const CACHE = 'wv-shell-v3';
+const CACHE = 'wv-shell-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './img/wastek.png', './img/farnek.png', './img/wastek-white.png', './img/icon-192.png', './img/icon-512.png', './lib/jsqr.js'];
 
 self.addEventListener('install', e => {
@@ -20,6 +20,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;           /* API, fonts, CDN: straight to the network */
+  if (/\/report(-template)?\.html$/.test(url.pathname)) return;   /* the report page always comes from the network and is never stored as the app page */
   const isPage = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
   if (isPage) {
     e.respondWith((async () => {
