@@ -3984,43 +3984,168 @@ function insertInspectionPhoto(index,view,imageSource) {
 </script>
 
 
+<style>
+.sec-gap { margin-top: 7mm !important; padding-top: 5mm; border-top: 1px solid var(--line); }
+.hero { padding-top: 6mm !important; padding-bottom: 6mm !important; }
+.ev-row { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-bottom: 4mm; align-items: start; }
+.ev-row .evidence-card { margin-bottom: 0; }
+.ev-row .photo-slot { height: 26mm; }
+.ev-row .evidence-score { min-width: 20mm; }
+.ev-row .evidence-score strong { font-size: 16pt; }
+</style>
 <script>
-/* Pagination pass (added after ChatGPT's file): when a page holds more than fits on A4, the blocks that do not fit
-   move to a continuation page with the same header and footer, and the page numbers are rewritten. */
-(function paginate(){
-    var guard=0;
-    function split(page){
-        var c=page.querySelector('.page-content'); if(!c || guard++>80) return;
-        c.style.overflow='hidden';
-        var have=c.clientHeight, top=c.getBoundingClientRect().top, kids=[].slice.call(c.children), cut=-1;
-        for(var i=0;i<kids.length;i++){
-            var r=kids[i].getBoundingClientRect();
-            if(r.bottom-top>have+1){ cut=i; break; }
+/* Layout pass (added after ChatGPT's file, rewritten 18 Dec 2026 to bring the report to 15 to 20 pages).
+   ChatGPT's file draws fixed pages, which overflowed or left half pages empty. This pass takes every block of the
+   report in order and flows it onto A4 pages: a new section starts on the same page when there is room, long tables
+   continue on the next page with their header row, and the page numbers are rewritten.
+   It also shortens three appendices: split registers become one table, inspection records sit two per row, and the
+   material register shows the first MAX_MATERIAL_ROWS rows by observed share. No figure is changed or added. */
+(function layout(){
+    var SCALE = 0.9;                 /* everything is drawn at 90 percent so more fits on a page */
+    var MAX_MATERIAL_ROWS = 20;
+    var MIN_SHRINK = 0.75;           /* a chart may be drawn down to 75 percent to avoid a page break */
+    var report = document.getElementById('report');
+    var old = [].slice.call(report.querySelectorAll('.page'));
+    if (!old.length) return;
+    var proto = old[0];
+    var isLead = function(el){ return /^H[1-6]$/.test(el.tagName) || /(^|\s)(eyebrow|section-intro)(\s|$)/.test(el.className); };
+    var base = function(t){ return t.replace(/\s*\(\d+\/\d+\)\s*$/, ''); };
+
+    /* 1. collect the blocks of every old page, merging pages that are parts of one register */
+    var blocks = [], prevTitle = null, seenNotes = {}, materialRows = 0, materialTotal = 0, materialNote = null;
+    old.forEach(function(p){
+        var sec = p.querySelector('.header-right'), secHtml = sec ? sec.innerHTML : '';
+        var kids = [].slice.call(p.querySelector('.page-content').children);
+        var h2 = p.querySelector('.page-content h2'), title = h2 ? base(h2.textContent.trim()) : '';
+        var cont = !!title && title === prevTitle;        /* part 2/3, 3/3 and so on */
+        if (h2) h2.textContent = title;
+        if (!cont) seenNotes = {};
+        prevTitle = title;
+        var isMaterial = /^Material-level results/.test(title), isEvidence = /^Selected inspection records/.test(title);
+        var first = true;
+        kids.forEach(function(k){
+            if (cont && isLead(k)) return;                /* the heading is already on the first part */
+            if (k.tagName !== 'TABLE') {                  /* the same note or legend is repeated on every part: keep one */
+                var key = k.textContent.replace(/\s+/g, ' ').trim();
+                if (seenNotes[key]) return; seenNotes[key] = 1;
+            }
+            /* the closing data source box repeats the cover page (client, site, period, counts) */
+            if (/^Report data source/.test(k.textContent.trim())) return;
+            /* the code legend is a nine-row table in ChatGPT's file: the same codes are written as one line */
+            if (k.tagName === 'TABLE' && k.previousElementSibling && /^Routing code definitions$/.test(k.previousElementSibling.textContent.trim())) {
+                var legend = document.createElement('div'); legend.className = 'note';
+                legend.textContent = [].slice.call(k.tBodies[0].rows).map(function(r){ return r.cells[0].textContent.trim() + ' ' + r.cells[1].textContent.trim(); }).join(' · ');
+                k = legend;
+            }
+            if (isMaterial && k.tagName === 'TABLE') {
+                var rows = [].slice.call(k.tBodies[0] ? k.tBodies[0].rows : []);
+                materialTotal += rows.length;
+                rows.forEach(function(r){ if (materialRows >= MAX_MATERIAL_ROWS) r.remove(); else materialRows++; });
+                if (!k.tBodies[0] || !k.tBodies[0].rows.length) return;
+            }
+            blocks.push({ el: k, sec: secHtml, start: first && !cont, title: title, evidence: isEvidence && /evidence-card/.test(k.className), material: isMaterial });
+            first = false;
+        });
+    });
+    /* say plainly that the material register is cut */
+    if (materialTotal > materialRows) {
+        var lastMat = -1; blocks.forEach(function(b, i){ if (b.material && b.el.tagName === 'TABLE') lastMat = i; });
+        if (lastMat >= 0) {
+            materialNote = document.createElement('div'); materialNote.className = 'note';
+            materialNote.textContent = 'Showing the first ' + materialRows + ' of ' + materialTotal + ' materials, ranked by observed share. The full list is in the Dashboard, Items tab.';
+            blocks.splice(lastMat + 1, 0, { el: materialNote, sec: blocks[lastMat].sec, title: blocks[lastMat].title, material: true });
         }
-        if(cut<0) return;
-        /* keep a heading with the block that follows it */
-        while(cut>0 && /^H[1-6]$/.test(kids[cut-1].tagName)) cut--;
-        var lead=0; while(lead<kids.length && (/^H[12]$/.test(kids[lead].tagName) || /eyebrow|section-intro/.test(kids[lead].className))) lead++;
-        if(cut<=lead){
-            /* one block is taller than the page: scale that block to fit, then carry on after it */
-            var k=kids[cut<lead?lead:cut]; if(!k) return;
-            var room=have-(k.getBoundingClientRect().top-top), h=k.getBoundingClientRect().height;
-            if(h>room+1){ var z=Math.max(0.55,room/h); k.style.transformOrigin='top center'; k.style.transform='scale('+z+')'; k.style.marginBottom=(-(h*(1-z)))+'px'; }
-            cut=kids.indexOf(k)+1; if(cut>=kids.length) return;
-            var rr=kids[cut].getBoundingClientRect(); if(rr.bottom-top<=have+1){ return split(page); }
-        }
-        var np=page.cloneNode(true), nc=np.querySelector('.page-content'); np.removeAttribute('id'); nc.innerHTML='';
-        var eb=c.querySelector('.eyebrow'), h2=c.querySelector('h2');
-        if(eb) nc.appendChild(eb.cloneNode(true));
-        if(h2){ var hh=h2.cloneNode(true); hh.textContent=h2.textContent.replace(/\s*\(continued\)$/,'')+' (continued)'; nc.appendChild(hh); }
-        for(var j=cut;j<kids.length;j++) nc.appendChild(kids[j]);
-        page.parentNode.insertBefore(np,page.nextSibling);
-        split(np);
     }
-    [].slice.call(document.querySelectorAll('.page')).forEach(split);
-    var pages=document.querySelectorAll('.page');
-    pages.forEach(function(p,i){ p.setAttribute('data-page',i+1); var f=p.querySelector('.footer-right'); if(f) f.innerHTML=f.innerHTML.replace(/Page\s+\d+\s+of\s+\d+/,'Page '+(i+1)+' of '+pages.length); });
+    /* inspection records: two cards per row */
+    var packed = [];
+    for (var i = 0; i < blocks.length; i++) {
+        var b = blocks[i];
+        if (b.evidence) {
+            var row = document.createElement('div'); row.className = 'ev-row'; row.appendChild(b.el);
+            if (blocks[i + 1] && blocks[i + 1].evidence) { row.appendChild(blocks[i + 1].el); i++; }
+            packed.push({ el: row, sec: b.sec, start: b.start, title: b.title });
+        } else packed.push(b);
+    }
+    blocks = packed;
+
+    /* 2. groups: a heading stays with the block that follows it */
+    var groups = [], cur = null;
+    blocks.forEach(function(b){
+        if (!cur) cur = { els: [], sec: b.sec, start: false };
+        if (b.start) cur.start = true;
+        cur.els.push(b.el);
+        if (!isLead(b.el)) { groups.push(cur); cur = null; }
+    });
+    if (cur) groups.push(cur);
+
+    /* 3. flow the groups onto pages */
+    old.forEach(function(p){ p.remove(); });
+    var content = null, pageSec = null;
+    function newPage(sec){
+        var np = proto.cloneNode(true); np.removeAttribute('id');
+        var c = np.querySelector('.page-content'); c.innerHTML = ''; c.style.overflow = 'hidden'; c.style.position = 'relative';
+        var inner = document.createElement('div'); inner.className = 'flow-inner';
+        inner.style.cssText = 'width:' + (100 / SCALE) + '%;transform:scale(' + SCALE + ');transform-origin:top left;';
+        c.appendChild(inner);
+        var hr = np.querySelector('.header-right'); if (hr) hr.innerHTML = sec;
+        report.appendChild(np); content = inner; content._box = c; pageSec = sec; return inner;
+    }
+    function room(){ return content._box.getBoundingClientRect().bottom; }
+    function fits(el){ return el.getBoundingClientRect().bottom <= room() + 1; }
+    function splitTable(tbl){
+        /* keep the rows that fit on this page, return a table with the rest (or null when it all fits) */
+        if (fits(tbl)) return null;
+        var body = tbl.tBodies[0]; if (!body) return undefined;
+        var rest = tbl.cloneNode(true), rb = rest.tBodies[0]; while (rb.firstChild) rb.removeChild(rb.firstChild);
+        var moved = [];
+        while (body.rows.length && !fits(tbl)) moved.unshift(body.rows[body.rows.length - 1]), body.removeChild(body.rows[body.rows.length - 1]);
+        if (body.rows.length < 2) { moved.forEach(function(r){ body.appendChild(r); }); return undefined; }   /* not worth splitting */
+        moved.forEach(function(r){ rb.appendChild(r); });
+        return rest;
+    }
+    var queue = groups.slice(), guard = 0;
+    while (queue.length && guard++ < 2000) {
+        var g = queue.shift();
+        if (!content) newPage(g.sec);
+        var atTop = !content.children.length;
+        if (g.start && !atTop) g.els[0].classList.add('sec-gap');
+        g.els.forEach(function(e){ content.appendChild(e); });
+        var last = g.els[g.els.length - 1];
+        if (fits(last)) { if (atTop && g.sec) { var hr = content._box.parentNode.querySelector('.header-right'); if (hr) hr.innerHTML = g.sec; } continue; }
+        if (last.tagName === 'TABLE') {
+            var rest = splitTable(last);
+            if (rest) { queue.unshift({ els: [rest], sec: g.sec, start: false }); continue; }
+            if (rest === null) continue;
+        }
+        if (atTop) {                                   /* a single block taller than a page: scale it to fit */
+            var h = last.getBoundingClientRect().height, space = room() - last.getBoundingClientRect().top;
+            if (h > space) { var z = Math.max(0.5, space / h); last.style.transformOrigin = 'top left'; last.style.transform = 'scale(' + z + ')'; last.style.width = (100 / z) + '%'; last.style.marginBottom = (-(h / SCALE) * (1 - z)) + 'px'; }
+            continue;
+        }
+        /* it does not fit. A block that is only a little too tall is drawn slightly smaller to stay on this page */
+        var top = g.els[0].getBoundingClientRect().top, bottom = last.getBoundingClientRect().bottom, space = room() - top, need = bottom - top;
+        if (g.els.length === 1 && need > 0 && space / need >= MIN_SHRINK && /(^|\s)(figure|grid-2|grid-3|ev-row)(\s|$)/.test(last.className)) {
+            var zz = space / need * 0.995, hh = last.getBoundingClientRect().height / SCALE;
+            last.style.transformOrigin = 'top center'; last.style.transform = 'scale(' + zz + ')'; last.style.marginBottom = (-(hh * (1 - zz))) + 'px';
+            continue;
+        }
+        g.els.forEach(function(e){ e.classList.remove('sec-gap'); e.remove(); });
+        /* before leaving a gap, see if the next block of the same section fits in it */
+        var nx = queue[0];
+        if (nx && !nx.start && nx.els.length === 1 && !g._swapped) {
+            content.appendChild(nx.els[0]);
+            if (fits(nx.els[0])) { queue.shift(); g._swapped = true; queue.unshift(g); continue; }
+            nx.els[0].remove();
+        }
+        newPage(g.sec); queue.unshift(g);
+    }
+    var pages = report.querySelectorAll('.page');
+    pages.forEach(function(p, i){
+        p.setAttribute('data-page', i + 1);
+        var f = p.querySelector('.footer-right'); if (f) f.innerHTML = f.innerHTML.replace(/Page\s+\d+\s+of\s+\d+/, 'Page ' + (i + 1) + ' of ' + pages.length);
+    });
 })();
 </script>
+
 </body>
 </html>
